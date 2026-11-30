@@ -88,6 +88,19 @@ kkugi:
       max-remaining-kcal: 1000
       max-refreshes: 2
       refresh-timeout: 2m
+  worker:
+    ai-routine:
+      # AI 루틴 추천 작업 워커(S15P31E101-807). 끄면 이 서버는 등록만 받고 실행은 다른 서버의 워커가 한다
+      enabled: true
+      # 동시에 실행하는 작업 수의 상한. AI 대기가 요청 스레드와 DB 연결을 빼앗지 않게 한다
+      executor-size: 4
+      # 임대 길이. AI 읽기 제한(routine-recommendation-read-timeout 55s)보다 길어야 한다. 만료 판단은 DB 시계로 한다
+      lease: 90s
+      # 등록 신호를 놓친 작업과 다른 서버의 작업을 줍는 주기
+      poll-interval: 1s
+      # 종료 때 진행 중 작업을 기다리는 시간. 운영 배포의 강제 종료(docker stop -t 35)보다 짧아야 한다. 남은 작업은 대기로 돌린다
+      # 웹 서버 graceful shutdown과 같은 phase에서 병렬로 흐른다. phase 상한(spring.lifecycle.timeout-per-shutdown-phase, 기본 30s)보다 작아야 하며, 아니면 기동이 실패한다
+      shutdown-grace: 20s
   storage:
     photo:
       # 식사 사진 저장소(S15P31E101-387). S3 비공개 경로에 두고 GET presigned URL로 내려준다. 로컬은 LOCAL(파일)

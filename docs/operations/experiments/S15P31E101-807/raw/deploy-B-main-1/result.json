@@ -1,0 +1,508 @@
+{
+ "name": "deploy-B-main-1",
+ "meta": {
+  "scenario": "deploy-B-main",
+  "rep": 1,
+  "old_image": "kkugi-805-backend:72c0f34d",
+  "new_image": "kkugi-807-backend:main-5e8b4656",
+  "ai_delay": 30,
+  "new_per_min": 5,
+  "old_per_min": 2,
+  "mixed_rps": 20
+ },
+ "windows_ms": {
+  "pre": [
+   1795875905090,
+   1795875965090
+  ],
+  "event": [
+   1795875965090,
+   1795876026076
+  ]
+ },
+ "events": [
+  {
+   "name": "slot_up",
+   "t": 1795875892643,
+   "note": "blue 192.168.0.5 kkugi-807-backend:main-5e8b4656 boot=21s"
+  },
+  {
+   "name": "load_start",
+   "t": 1795875904563,
+   "note": ""
+  },
+  {
+   "name": "event_start",
+   "t": 1795875965090,
+   "note": ""
+  },
+  {
+   "name": "deploy_start",
+   "t": 1795875966199,
+   "note": "blue->green kkugi-807-backend:main-5e8b4656"
+  },
+  {
+   "name": "b_created",
+   "t": 1795875967752,
+   "note": "green"
+  },
+  {
+   "name": "slot_ip",
+   "t": 1795875969369,
+   "note": "green 192.168.0.9 kkugi-807-backend:main-5e8b4656"
+  },
+  {
+   "name": "b_up",
+   "t": 1795875983277,
+   "note": "green 13s"
+  },
+  {
+   "name": "reload_both",
+   "t": 1795875985945,
+   "note": ""
+  },
+  {
+   "name": "a_stop_request",
+   "t": 1795875991416,
+   "note": "blue inflight_ai=4"
+  },
+  {
+   "name": "a_stopped",
+   "t": 1795876013502,
+   "note": "blue stop_ms=21214 exit=143"
+  },
+  {
+   "name": "reload_b_only",
+   "t": 1795876015632,
+   "note": ""
+  },
+  {
+   "name": "event_end",
+   "t": 1795876016076,
+   "note": ""
+  },
+  {
+   "name": "ai_load_stop",
+   "t": 1795876136731,
+   "note": ""
+  },
+  {
+   "name": "drain_done",
+   "t": 1795876212779,
+   "note": "active=0"
+  },
+  {
+   "name": "load_end",
+   "t": 1795876214219,
+   "note": ""
+  }
+ ],
+ "meal": {
+  "count": 6180,
+  "5xx": 0,
+  "502": 0,
+  "503": 0,
+  "connection_error": 0,
+  "non_2xx": 0,
+  "p99_pre_ms": 93.5,
+  "p99_event_ms": 162.7,
+  "count_over_1s": 1,
+  "count_over_2s": 1
+ },
+ "by_op": {
+  "control": {
+   "count": 37,
+   "status": {
+    "200": 37
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 1.2,
+   "p99_event_ms": 1.6,
+   "p99_all_ms": 4.2,
+   "max_ms": 4.2
+  },
+  "job_get": {
+   "count": 322,
+   "status": {
+    "200": 322
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 55.9,
+   "p99_event_ms": 259.7,
+   "p99_all_ms": 59.7,
+   "max_ms": 259.7
+  },
+  "job_post": {
+   "count": 20,
+   "status": {
+    "202": 20
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 49.0,
+   "p99_event_ms": 68.5,
+   "p99_all_ms": 245.1,
+   "max_ms": 245.1
+  },
+  "legacy_post": {
+   "count": 8,
+   "status": {
+    "200": 8
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 30706.2,
+   "p99_event_ms": 31043.8,
+   "p99_all_ms": 32917.0,
+   "max_ms": 32917.0
+  },
+  "meal_post": {
+   "count": 2053,
+   "status": {
+    "201": 2053
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 107.7,
+   "p99_event_ms": 308.5,
+   "p99_all_ms": 107.6,
+   "max_ms": 2086.3
+  },
+  "meals_get": {
+   "count": 2089,
+   "status": {
+    "200": 2089
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 33.1,
+   "p99_event_ms": 152.6,
+   "p99_all_ms": 64.1,
+   "max_ms": 333.3
+  },
+  "summary": {
+   "count": 2038,
+   "status": {
+    "200": 2038
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 80.4,
+   "p99_event_ms": 131.0,
+   "p99_all_ms": 66.0,
+   "max_ms": 200.4
+  }
+ },
+ "consistency": {
+  "jobs_total": 28,
+  "by_status": {
+   "SUCCEEDED": 28
+  },
+  "remaining_pending_running": 0,
+  "succeeded_without_recommendation": 0,
+  "recommendation_linked_to_multiple_jobs": 0,
+  "recommendations_total": 28,
+  "recommendations_without_job": 0,
+  "recommendations_without_job_in_new_only_window": 0,
+  "failure_codes": {},
+  "attempts_sum": 28,
+  "attempts_histogram": {
+   "1": 28
+  },
+  "by_group": {
+   "new": {
+    "SUCCEEDED": 20
+   },
+   "old": {
+    "SUCCEEDED": 8
+   }
+  },
+  "recommendations_by_group": {
+   "old": 8,
+   "new": 20
+  },
+  "registered_by_k6": 20,
+  "registered_missing_in_db": 0,
+  "registered_not_finished": 0
+ },
+ "ai": {
+  "calls_total": 29,
+  "calls_by_version": {
+   "new": 29
+  },
+  "outcomes": {
+   "new:ok": 29
+  },
+  "attempts_sum_vs_new_calls": [
+   28,
+   29
+  ]
+ },
+ "legacy": {
+  "count": 8,
+  "status": {
+   "200": 8
+  },
+  "no_response": 0,
+  "old_group_jobs": {
+   "SUCCEEDED": 8
+  }
+ },
+ "handoff": [
+  {
+   "stop_event": "a_stop_request blue inflight_ai=4",
+   "jobs": [
+    {
+     "job_id": 8,
+     "attempts_before": 1,
+     "kind": "finished_same_lease",
+     "resumed_log": false,
+     "finished_ms_from_stop": 3134
+    },
+    {
+     "job_id": 9,
+     "attempts_before": 1,
+     "kind": "finished_same_lease",
+     "resumed_log": false,
+     "finished_ms_from_stop": 4898
+    },
+    {
+     "job_id": 10,
+     "attempts_before": 1,
+     "kind": "finished_same_lease",
+     "resumed_log": false,
+     "finished_ms_from_stop": 15004
+    },
+    {
+     "job_id": 11,
+     "attempts_before": 1,
+     "kind": "released_then_claimed",
+     "ms_from_stop": 20765,
+     "resumed_log": false
+    }
+   ]
+  }
+ ],
+ "stops": [
+  {
+   "note": "blue stop_ms=21214 exit=143"
+  }
+ ],
+ "stop_segments": {
+  "before_stop": {
+   "ms": [
+    1795875931416,
+    1795875991416
+   ],
+   "duration_ms": 60000,
+   "meal": {
+    "count": 1200,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 149.0,
+    "max_ms": 893.2
+   }
+  },
+  "stopping": {
+   "ms": [
+    1795875991416,
+    1795876013502
+   ],
+   "duration_ms": 22086,
+   "meal": {
+    "count": 440,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 106.3,
+    "max_ms": 258.4
+   }
+  },
+  "stopped": {
+   "ms": [
+    1795876013502,
+    1795876015632
+   ],
+   "duration_ms": 2130,
+   "meal": {
+    "count": 44,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 1,
+    "p99_ms": 2086.3,
+    "max_ms": 2086.3
+   }
+  },
+  "after": {
+   "ms": [
+    1795876015632,
+    1795876075632
+   ],
+   "duration_ms": 60000,
+   "meal": {
+    "count": 1200,
+    "5xx": 0,
+    "connection_error": 0,
+    "count_over_2s": 0,
+    "p99_ms": 81.1,
+    "max_ms": 108.5
+   }
+  }
+ },
+ "old_slot_upstream": {
+  "old_addr": "192.168.0.5:8080",
+  "total": 7,
+  "by_phase": {
+   "stopping": {
+    "count": 7,
+    "by_kind": {
+     "meal": 7
+    },
+    "moved": 3,
+    "not_moved": 4,
+    "old_upstream_status": {
+     "200": 3,
+     "201": 1,
+     "502": 2,
+     "504": 1
+    },
+    "final_status": {
+     "200": 5,
+     "201": 2
+    },
+    "old_connect_s_max": 0.001,
+    "old_connect_unset": 3,
+    "old_connect_over_1s": 0,
+    "request_time_s_max": 2.086
+   },
+   "stopped": {
+    "count": 0,
+    "by_kind": {},
+    "moved": 0,
+    "not_moved": 0,
+    "old_upstream_status": {},
+    "final_status": {},
+    "old_connect_s_max": null,
+    "old_connect_unset": 0,
+    "old_connect_over_1s": 0,
+    "request_time_s_max": null
+   }
+  },
+  "requests": [
+   {
+    "start_ms_from_stop": 96,
+    "phase": "stopping",
+    "kind": "meal",
+    "moved": false,
+    "old_position": 0,
+    "old_upstream_status": "200",
+    "old_connect_s": "0.000",
+    "final_status": 200,
+    "request_time_s": 0.028
+   },
+   {
+    "start_ms_from_stop": 196,
+    "phase": "stopping",
+    "kind": "meal",
+    "moved": false,
+    "old_position": 0,
+    "old_upstream_status": "201",
+    "old_connect_s": "0.000",
+    "final_status": 201,
+    "request_time_s": 0.075
+   },
+   {
+    "start_ms_from_stop": 296,
+    "phase": "stopping",
+    "kind": "meal",
+    "moved": false,
+    "old_position": 0,
+    "old_upstream_status": "200",
+    "old_connect_s": "0.000",
+    "final_status": 200,
+    "request_time_s": 0.028
+   },
+   {
+    "start_ms_from_stop": 396,
+    "phase": "stopping",
+    "kind": "meal",
+    "moved": false,
+    "old_position": 0,
+    "old_upstream_status": "200",
+    "old_connect_s": "0.001",
+    "final_status": 200,
+    "request_time_s": 0.03
+   },
+   {
+    "start_ms_from_stop": 496,
+    "phase": "stopping",
+    "kind": "meal",
+    "moved": true,
+    "old_position": 0,
+    "old_upstream_status": "502",
+    "old_connect_s": "-",
+    "final_status": 200,
+    "request_time_s": 0.032
+   },
+   {
+    "start_ms_from_stop": 10696,
+    "phase": "stopping",
+    "kind": "meal",
+    "moved": true,
+    "old_position": 0,
+    "old_upstream_status": "502",
+    "old_connect_s": "-",
+    "final_status": 200,
+    "request_time_s": 0.025
+   },
+   {
+    "start_ms_from_stop": 21696,
+    "phase": "stopping",
+    "kind": "meal",
+    "moved": true,
+    "old_position": 0,
+    "old_upstream_status": "504",
+    "old_connect_s": "-",
+    "final_status": 201,
+    "request_time_s": 2.086
+   }
+  ]
+ },
+ "resumed_job_ids_in_logs": [],
+ "shutdown_log_lines": [
+  "backend-blue-1795876013.log: 23:26:31.885 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-1795876013.log: 23:26:34.454 Graceful shutdown complete",
+  "backend-blue-1795876013.log: 23:26:51.885 AI 루틴 추천 워커가 PT20S 안에 끝내지 못한 작업 1건을 대기로 돌린다.",
+  "backend-blue-1795876013.log: 23:26:51.905 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-1795876013.log: 23:26:51.908 Graceful shutdown complete",
+  "backend-blue-final.log: 23:26:31.885 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-final.log: 23:26:34.454 Graceful shutdown complete",
+  "backend-blue-final.log: 23:26:51.885 AI 루틴 추천 워커가 PT20S 안에 끝내지 못한 작업 1건을 대기로 돌린다.",
+  "backend-blue-final.log: 23:26:51.905 Commencing graceful shutdown. Waiting for active requests to complete",
+  "backend-blue-final.log: 23:26:51.908 Graceful shutdown complete"
+ ]
+}

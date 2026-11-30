@@ -1,0 +1,8 @@
+# 측정용 토큰, 백엔드 로그, 학습 캐시는 커밋하지 않는다. 표본은 metrics.txt.gz로 남긴다
+out/
+raw/**/users.json
+raw/**/backend.log
+raw/**/metrics.txt
+*.aot
+raw/train-session.json
+raw/train-users.json

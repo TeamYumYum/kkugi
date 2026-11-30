@@ -12,16 +12,22 @@ import com.ssafy.kkugi.domain.growth.model.Badge;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
 import com.ssafy.kkugi.domain.growth.model.BadgeStreakKind;
 import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // S15P31E101-616 플랜 T2~T4. 뱃지를 새로 저장할 때만, 받은 뱃지마다 한 번 발송 포트를 부른다
 class GrowthBadgeNotificationTest extends GrowthIntegrationTestSupport {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 10, 21, 0);
+    private static final String HANDLER = "member.first-record-badge-notification";
 
     @MockitoBean BadgeNotifier badgeNotifier;
     @MockitoBean MemberOnboardingStatus memberStatus;
@@ -29,6 +35,14 @@ class GrowthBadgeNotificationTest extends GrowthIntegrationTestSupport {
     @Autowired GrowthMemberLocks memberLocks;
     @Autowired BadgeRepository definitions;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired ThreadPoolTaskExecutor eventExecutor;
+
+    @AfterEach
+    void cleanBadgePublications() {
+        EventExecutorIdle.waitFor(eventExecutor);
+        jdbc.update("delete from event_publication where handler_id = ?", HANDLER);
+    }
 
     /** 공용 시드는 스트릭 뱃지만 담는다. 첫 기록 뱃지는 이 테스트가 직접 넣는다 */
     @BeforeEach
@@ -52,13 +66,32 @@ class GrowthBadgeNotificationTest extends GrowthIntegrationTestSupport {
 
     // T2
     @Test
-    void 첫기록_지급하면_포트를_부른다() {
+    void 첫기록_지급하면_알림함_발행_기록을_남긴다() {
         Badge badge = firstDietRecord();
         assertThat(memberLocks.prepare(1L)).isTrue();
 
         assertThat(recorder.award(1L, badge, NOW)).isTrue();
 
-        verify(badgeNotifier).notifyAwarded(1L, badge.getId(), badge.getName());
+        assertThat(memberBadgeRepository.findAllByMemberIdOrderByIdAsc(1L)).hasSize(1);
+        assertThat(inboxPublications()).isEqualTo(1);
+        verify(badgeNotifier, never()).notifyAwarded(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
+    void 첫기록_지급이_롤백되면_발행_기록도_남지_않는다() {
+        Badge badge = firstDietRecord();
+        assertThat(memberLocks.prepare(1L)).isTrue();
+
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        transaction -> {
+                            assertThat(recorder.award(1L, badge, NOW)).isTrue();
+                            assertThat(inboxPublications()).isEqualTo(1);
+                            transaction.setRollbackOnly();
+                        });
+
+        assertThat(memberBadgeRepository.findAllByMemberIdOrderByIdAsc(1L)).isEmpty();
+        assertThat(inboxPublications()).isZero();
     }
 
     // T3
@@ -70,7 +103,15 @@ class GrowthBadgeNotificationTest extends GrowthIntegrationTestSupport {
 
         assertThat(recorder.award(1L, badge, NOW)).isFalse();
 
+        assertThat(inboxPublications()).isZero();
         verify(badgeNotifier, never()).notifyAwarded(anyLong(), anyLong(), anyString());
+    }
+
+    private Integer inboxPublications() {
+        return jdbc.queryForObject(
+                "select count(*) from event_publication where handler_id = ?",
+                Integer.class,
+                HANDLER);
     }
 
     @Test

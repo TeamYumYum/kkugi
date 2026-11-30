@@ -17,7 +17,10 @@ public interface AiRoutineRecommendationRepository
     List<AiRoutineRecommendation> findAllByMemberIdAndWeekStartDateOrderByOrdinalAsc(
             Long memberId, LocalDate weekStartDate);
 
-    /** 탈퇴 회원의 AI 추천을 지운다(S15P31E101-573). 다른 테이블이 참조하지 않아 순서가 없다. */
+    /**
+     * 탈퇴 회원의 AI 추천을 지운다(S15P31E101-573). 작업 행이 추천을 참조하므로 {@link
+     * AiRoutineRecommendationJobRepository#deleteAllOwnedBy(Long)}보다 뒤에 부른다(S15P31E101-807).
+     */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from AiRoutineRecommendation r where r.memberId = :memberId")
     int deleteAllOwnedBy(@Param("memberId") Long memberId);

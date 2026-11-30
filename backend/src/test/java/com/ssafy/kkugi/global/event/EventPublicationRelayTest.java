@@ -26,9 +26,11 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // 플랜 S15P31E101-792 T8–T14. 테스트 설정은 릴레이의 정기·시작 실행을 끄므로(relay-enabled: false) 릴레이를 직접 부른다.
@@ -48,6 +50,7 @@ class EventPublicationRelayTest {
     @Autowired private RecordingHandlers handlers;
     @Autowired private MovableClock clock;
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
+    @Autowired private ThreadPoolTaskExecutor eventRecoveryExecutor;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private MeterRegistry meterRegistry;
 
@@ -65,6 +68,7 @@ class EventPublicationRelayTest {
 
     private void clean() {
         EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
         repository.deleteAllInBatch();
         handlers.reset();
     }
@@ -81,7 +85,7 @@ class EventPublicationRelayTest {
 
     private void relayAndWait() {
         relay.relay();
-        EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
     }
 
     private EventPublication reload(EventPublication row) {
@@ -206,11 +210,43 @@ class EventPublicationRelayTest {
 
         relay.relay();
         relay.relay();
-        EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
 
         assertThat(handlers.received(FIRST)).hasSize(1);
         assertThat(reload(row).getAttempts()).isEqualTo(2);
         assertThat(reload(row).getProcessedAt()).isNotNull();
+    }
+
+    @Test
+    void relayClaimKeepsCompletionCommittedAfterTheDueRowWasSelected() {
+        EventPublication row = unsentRow(FIRST, "completion-overlap");
+        clock.advance(Duration.ofSeconds(5));
+        LocalDateTime completedAt = now();
+        TransactionTemplate claim = new TransactionTemplate(transactionManager);
+        TransactionTemplate completion = new TransactionTemplate(transactionManager);
+        completion.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        claim.executeWithoutResult(
+                status -> {
+                    EventPublication selected =
+                            repository.findDue(now(), PageRequest.of(0, 1)).getFirst();
+                    assertThat(selected.getId()).isEqualTo(row.getId());
+                    assertThat(selected.isProcessed()).isFalse();
+
+                    completion.executeWithoutResult(
+                            inner ->
+                                    repository
+                                            .findById(row.getId())
+                                            .orElseThrow()
+                                            .markProcessed(completedAt));
+                    selected.claim(now());
+                });
+
+        EventPublication after = reload(row);
+        assertThat(after.getAttempts()).isEqualTo(2);
+        assertThat(after.getProcessedAt()).isEqualTo(completedAt);
+        clock.advance(Duration.ofSeconds(30));
+        assertThat(repository.findDue(now(), PageRequest.of(0, 1))).isEmpty();
     }
 
     // T12: 등록되지 않은 핸들러의 줄은 실패한 시도처럼 다룬다. blue/green 배포 중 옛 서버의 릴레이가 새 핸들러의 줄을 집는 경우다
@@ -273,7 +309,7 @@ class EventPublicationRelayTest {
         clock.advance(Duration.ofSeconds(6));
 
         new EventPublicationRelayScheduler(relay).onStartup();
-        EventExecutorIdle.waitFor(eventExecutor);
+        EventExecutorIdle.waitFor(eventRecoveryExecutor);
 
         assertThat(reload(row).getProcessedAt()).isNotNull();
         assertThat(handlers.received(SECOND)).containsExactly(TestDurableEvent.of("t13"));

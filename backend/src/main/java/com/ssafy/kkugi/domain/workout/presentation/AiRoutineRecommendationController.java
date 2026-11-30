@@ -65,8 +65,9 @@ public class AiRoutineRecommendationController {
     @Operation(
             operationId = "createAiRoutineRecommendation",
             summary = "AI 루틴 추천 받기",
+            deprecated = true,
             description =
-                    "설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 AI를 최대 55초 기다리고, 넘으면 503으로 답하며 횟수를 세지 않는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·시간 초과·결과 확인 실패(횟수를 세지 않는다).")
+                    "새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "400",
             description = "INVALID_INPUT: 설문 규칙 위반",
@@ -90,7 +91,8 @@ public class AiRoutineRecommendationController {
                             schema = @Schema(ref = "#/components/schemas/ApiResponseVoid")))
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "503",
-            description = "WORKOUT_AI_RECOMMENDATION_UNAVAILABLE: 추천을 만들지 못했다. 횟수는 그대로다",
+            description =
+                    "WORKOUT_AI_RECOMMENDATION_UNAVAILABLE: 추천을 만들지 못했거나 55초 안에 끝나지 않았다. 실패면 횟수는 그대로다. 55초 초과면 작업이 이어서 진행되고, 끝나면 추천이 저장되어 횟수에 센다. 결과는 사용 현황에서 찾는다",
             content =
                     @Content(
                             mediaType = "application/json",

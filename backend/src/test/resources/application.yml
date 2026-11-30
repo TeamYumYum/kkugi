@@ -46,6 +46,10 @@ kkugi:
     # 시작 때 한 번 도는 뱃지 정의의 기존 회원 확인을 하루 뒤로 미룬다. 캐시된 컨텍스트에서 테스트 중에 돌면 다른 테스트의 회원에게 뱃지를 준다(S15P31E101-790).
     # 테스트는 BadgeBackfillService.run을 직접 부른다
     startup-delay-minutes: 1440
+  worker:
+    ai-routine:
+      # AI 루틴 추천 워커를 끈다. 캐시된 컨텍스트에서 저절로 돌면 다른 테스트의 작업을 집는다. 테스트는 작업 실행 단계를 직접 부른다(S15P31E101-807)
+      enabled: false
   auth:
     # 테스트 전용 서명 키. 실제 키가 아니며 운영에 쓰지 않는다
     jwt-secret: test-only-jwt-secret-not-for-production-0123456789

@@ -1,9 +1,10 @@
 package com.ssafy.kkugi.infrastructure.fcm;
 
 import com.ssafy.kkugi.domain.growth.application.BadgeNotifier;
-import java.util.Map;
+import com.ssafy.kkugi.domain.growth.event.FirstRecordBadgeAwarded;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * 새 뱃지 알림을 {@link FcmNotifier}로 보낸다(S15P31E101-616, ADR-0021·0022). 알림 키는 {@code BADGE:<뱃지 ID>}이고,
@@ -13,10 +14,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class FcmBadgeNotifier implements BadgeNotifier {
 
-    static final String KEY_PREFIX = "BADGE:";
-    static final String FIELD_BADGE_ID = "badgeId";
-    static final String TITLE = "새 뱃지를 받았어요";
-
     private final FcmNotifier notifier;
 
     @Override
@@ -24,8 +21,18 @@ class FcmBadgeNotifier implements BadgeNotifier {
         notifier.send(memberId, messageOf(badgeId, badgeName));
     }
 
+    @TransactionalEventListener
+    public void pushFirstRecord(FirstRecordBadgeAwarded event) {
+        if (!event.syntheticMember()) {
+            notifier.enqueuePush(event.memberId(), messageOf(event.badgeId(), event.badgeName()));
+        }
+    }
+
     static PushMessage messageOf(Long badgeId, String badgeName) {
         return new PushMessage(
-                KEY_PREFIX + badgeId, TITLE, badgeName, Map.of(FIELD_BADGE_ID, badgeId.toString()));
+                FirstRecordBadgeAwarded.notificationKey(badgeId),
+                FirstRecordBadgeAwarded.NOTIFICATION_TITLE,
+                badgeName,
+                FirstRecordBadgeAwarded.notificationData(badgeId));
     }
 }

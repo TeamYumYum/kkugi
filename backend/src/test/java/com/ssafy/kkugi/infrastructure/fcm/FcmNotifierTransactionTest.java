@@ -2,27 +2,41 @@ package com.ssafy.kkugi.infrastructure.fcm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
+import com.ssafy.kkugi.domain.growth.event.FirstRecordBadgeAwarded;
 import com.ssafy.kkugi.domain.member.model.Member;
 import com.ssafy.kkugi.domain.member.model.MemberDeviceRepository;
 import com.ssafy.kkugi.domain.member.model.MemberNotificationRepository;
 import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.event.DurableEventPublisher;
+import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.FirstRecordBadgePublications;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -41,6 +55,15 @@ class FcmNotifierTransactionTest {
     @Autowired private FcmNotifier notifier;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private EntityManagerFactory entityManagerFactory;
+    @Autowired private ApplicationEventPublisher events;
+    @Autowired private DurableEventPublisher durableEvents;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
+
+    @Autowired
+    @Qualifier(FcmConfig.PUSH_EXECUTOR)
+    private ThreadPoolTaskExecutor firstBadgePushExecutor;
+
     @MockitoBean private FcmClient client;
     @MockitoBean private MemberDeviceRepository memberDeviceRepository;
     @Autowired private MemberRepository memberRepository;
@@ -135,10 +158,143 @@ class FcmNotifierTransactionTest {
         verify(client, after(200).never()).send(anyList(), anyMap());
     }
 
+    @Test
+    void 첫기록_토큰_조회와_푸시는_커밋_후_푸시_스레드에서_실행한다() throws FcmClient.FcmException {
+        AtomicReference<Thread> tokenThread = new AtomicReference<>();
+        AtomicReference<Thread> sendThread = new AtomicReference<>();
+        given(memberDeviceRepository.findFcmTokensByMemberId(MEMBER))
+                .willAnswer(
+                        invocation -> {
+                            tokenThread.set(Thread.currentThread());
+                            return List.of("token-1");
+                        });
+        given(client.send(anyList(), anyMap()))
+                .willAnswer(
+                        invocation -> {
+                            sendThread.set(Thread.currentThread());
+                            return List.of(new FcmClient.Delivery("token-1", null));
+                        });
+        FirstRecordBadgeAwarded event = new FirstRecordBadgeAwarded(MEMBER, 42L, "첫 운동", false);
+
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status -> {
+                            events.publishEvent(event);
+                            verify(memberDeviceRepository, never()).findFcmTokensByMemberId(MEMBER);
+                        });
+
+        verify(client, timeout(5_000))
+                .send(
+                        List.of("token-1"),
+                        Map.of(
+                                "memberId", String.valueOf(MEMBER),
+                                "key", "BADGE:42",
+                                "title", "새 뱃지를 받았어요",
+                                "body", "첫 운동",
+                                "badgeId", "42"));
+        assertThat(tokenThread.get()).isNotNull().isNotSameAs(Thread.currentThread());
+        assertThat(tokenThread.get().getName()).startsWith("push-");
+        await().untilAsserted(() -> assertThat(sendThread.get()).isSameAs(tokenThread.get()));
+    }
+
+    @Test
+    void 첫기록_롤백_또는_토큰_조회_실패_후에는_발송하지_않는다() throws FcmClient.FcmException {
+        given(memberDeviceRepository.findFcmTokensByMemberId(MEMBER))
+                .willThrow(new IllegalStateException("db down"));
+        FirstRecordBadgeAwarded event = new FirstRecordBadgeAwarded(MEMBER, 42L, "첫 식사", false);
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.executeWithoutResult(
+                status -> {
+                    events.publishEvent(event);
+                    status.setRollbackOnly();
+                });
+        verify(memberDeviceRepository, after(200).never()).findFcmTokensByMemberId(MEMBER);
+
+        transaction.executeWithoutResult(status -> events.publishEvent(event));
+
+        verify(memberDeviceRepository, timeout(5_000)).findFcmTokensByMemberId(MEMBER);
+        verify(client, after(200).never()).send(anyList(), anyMap());
+    }
+
+    @Test
+    void 첫기록_푸시가_꺼져_있으면_토큰을_조회하지_않는다() throws FcmClient.FcmException {
+        given(client.enabled()).willReturn(false);
+        FirstRecordBadgeAwarded event = new FirstRecordBadgeAwarded(MEMBER, 42L, "첫 식사", false);
+
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> events.publishEvent(event));
+
+        verify(memberDeviceRepository, after(200).never()).findFcmTokensByMemberId(MEMBER);
+        verify(client, never()).send(anyList(), anyMap());
+    }
+
     private Long saveMember() {
         return memberRepository
                 .saveAndFlush(
                         Member.register(SocialProvider.KAKAO, UUID.randomUUID().toString(), null))
                 .getId();
+    }
+
+    @Test
+    void 첫기록_푸시_대기열이_차면_푸시만_생략한다() throws Exception {
+        Long memberId = saveMember();
+        given(memberDeviceRepository.findFcmTokensByMemberId(memberId))
+                .willReturn(List.of("token-1"));
+        ThreadPoolExecutor pool = firstBadgePushExecutor.getThreadPoolExecutor();
+        CountDownLatch occupied = new CountDownLatch(pool.getCorePoolSize());
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            for (int worker = 0; worker < pool.getCorePoolSize(); worker++) {
+                firstBadgePushExecutor.execute(
+                        () -> {
+                            occupied.countDown();
+                            try {
+                                release.await(10, TimeUnit.SECONDS);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        });
+            }
+            assertThat(occupied.await(5, TimeUnit.SECONDS)).isTrue();
+            int capacity = pool.getQueue().remainingCapacity();
+            for (int task = 0; task < capacity; task++) {
+                firstBadgePushExecutor.execute(() -> {});
+            }
+            assertThat(pool.getQueue().remainingCapacity()).isZero();
+
+            new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(
+                            status ->
+                                    durableEvents.publish(
+                                            new FirstRecordBadgeAwarded(
+                                                    memberId, 42L, "첫 식사", false)));
+            EventExecutorIdle.waitFor(eventExecutor);
+
+            assertThat(
+                            notificationRepository.findByMemberIdAndNotificationKey(
+                                    memberId, "BADGE:42"))
+                    .isPresent();
+            assertThat(FirstRecordBadgePublications.idsOf(jdbc, memberId))
+                    .singleElement()
+                    .satisfies(
+                            id ->
+                                    assertThat(
+                                                    jdbc.queryForObject(
+                                                            "select processed_at from event_publication where id = ?",
+                                                            java.sql.Timestamp.class,
+                                                            id))
+                                            .isNotNull());
+            release.countDown();
+            EventExecutorIdle.waitFor(firstBadgePushExecutor);
+            verify(memberDeviceRepository, never()).findFcmTokensByMemberId(memberId);
+            verify(client, never()).send(anyList(), anyMap());
+        } finally {
+            release.countDown();
+            EventExecutorIdle.waitFor(eventExecutor);
+            EventExecutorIdle.waitFor(firstBadgePushExecutor);
+            FirstRecordBadgePublications.deleteFor(jdbc, memberId);
+            jdbc.update("delete from member_notification where member_id = ?", memberId);
+            memberRepository.deleteById(memberId);
+        }
     }
 }

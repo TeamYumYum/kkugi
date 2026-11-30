@@ -1,0 +1,2 @@
+blue 192.168.0.5 kkugi-807-backend:f66585a8 running
+green 192.168.0.6 kkugi-807-backend:f66585a8 running

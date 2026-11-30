@@ -1,0 +1,2 @@
+qdisc netem 8012: root refcnt 23 limit 1000 delay 2.6ms seed 16972845573533598675
+qdisc netem 8013: root refcnt 23 limit 1000 delay 2.6ms seed 16631124282541545857

@@ -1,0 +1,280 @@
+{
+ "name": "crash-2",
+ "meta": {
+  "scenario": "crash",
+  "rep": 2,
+  "old_image": "kkugi-805-backend:72c0f34d",
+  "new_image": "kkugi-807-backend:f66585a8",
+  "ai_delay": 30,
+  "new_per_min": 5,
+  "old_per_min": 2,
+  "mixed_rps": 20
+ },
+ "windows_ms": {
+  "pre": [
+   1795793985994,
+   1795794045994
+  ],
+  "event": [
+   1795794045994,
+   1795794075994
+  ]
+ },
+ "events": [
+  {
+   "name": "slot_up",
+   "t": 1795793955251,
+   "note": "blue 192.168.0.5 kkugi-807-backend:f66585a8 boot=23s"
+  },
+  {
+   "name": "slot_up",
+   "t": 1795793972620,
+   "note": "green 192.168.0.6 kkugi-807-backend:f66585a8 boot=15s"
+  },
+  {
+   "name": "load_start",
+   "t": 1795793983484,
+   "note": ""
+  },
+  {
+   "name": "event_start",
+   "t": 1795794045994,
+   "note": "kill green"
+  },
+  {
+   "name": "event_end",
+   "t": 1795794047599,
+   "note": "killed green"
+  },
+  {
+   "name": "ai_load_stop",
+   "t": 1795794168202,
+   "note": ""
+  },
+  {
+   "name": "drain_done",
+   "t": 1795794245677,
+   "note": "active=0"
+  },
+  {
+   "name": "load_end",
+   "t": 1795794247036,
+   "note": ""
+  }
+ ],
+ "meal": {
+  "count": 5237,
+  "5xx": 0,
+  "502": 0,
+  "503": 0,
+  "connection_error": 0,
+  "non_2xx": 0,
+  "p99_pre_ms": 89.5,
+  "p99_event_ms": 89.7,
+  "count_over_1s": 13,
+  "count_over_2s": 13
+ },
+ "by_op": {
+  "control": {
+   "count": 31,
+   "status": {
+    "200": 31
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 1.9,
+   "p99_event_ms": 1.5,
+   "p99_all_ms": 2.2,
+   "max_ms": 2.2
+  },
+  "job_get": {
+   "count": 421,
+   "status": {
+    "200": 421
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 80.4,
+   "p99_event_ms": 32.0,
+   "p99_all_ms": 44.2,
+   "max_ms": 2022.3
+  },
+  "job_post": {
+   "count": 16,
+   "status": {
+    "202": 16
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 74.5,
+   "p99_event_ms": 48.9,
+   "p99_all_ms": 309.3,
+   "max_ms": 309.3
+  },
+  "legacy_post": {
+   "count": 7,
+   "status": {
+    "200": 7
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 31180.8,
+   "p99_event_ms": 30348.5,
+   "p99_all_ms": 50193.6,
+   "max_ms": 50193.6
+  },
+  "meal_post": {
+   "count": 1714,
+   "status": {
+    "201": 1714
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 97.5,
+   "p99_event_ms": 99.0,
+   "p99_all_ms": 99.7,
+   "max_ms": 2208.6
+  },
+  "meals_get": {
+   "count": 1784,
+   "status": {
+    "200": 1784
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 34.9,
+   "p99_event_ms": 34.6,
+   "p99_all_ms": 49.4,
+   "max_ms": 2171.1
+  },
+  "summary": {
+   "count": 1739,
+   "status": {
+    "200": 1739
+   },
+   "5xx": 0,
+   "502": 0,
+   "503": 0,
+   "504": 0,
+   "connection_error": 0,
+   "p99_pre_ms": 69.4,
+   "p99_event_ms": 57.1,
+   "p99_all_ms": 75.2,
+   "max_ms": 2027.2
+  }
+ },
+ "consistency": {
+  "jobs_total": 23,
+  "by_status": {
+   "SUCCEEDED": 23
+  },
+  "remaining_pending_running": 0,
+  "succeeded_without_recommendation": 0,
+  "recommendation_linked_to_multiple_jobs": 0,
+  "recommendations_total": 23,
+  "recommendations_without_job": 0,
+  "recommendations_without_job_in_new_only_window": 0,
+  "failure_codes": {},
+  "attempts_sum": 26,
+  "attempts_histogram": {
+   "1": 20,
+   "2": 3
+  },
+  "by_group": {
+   "new": {
+    "SUCCEEDED": 16
+   },
+   "old": {
+    "SUCCEEDED": 7
+   }
+  },
+  "recommendations_by_group": {
+   "new": 16,
+   "old": 7
+  },
+  "registered_by_k6": 16,
+  "registered_missing_in_db": 0,
+  "registered_not_finished": 0
+ },
+ "ai": {
+  "calls_total": 26,
+  "calls_by_version": {
+   "new": 26
+  },
+  "outcomes": {
+   "new:ok": 26
+  },
+  "attempts_sum_vs_new_calls": [
+   26,
+   26
+  ]
+ },
+ "legacy": {
+  "count": 7,
+  "status": {
+   "200": 7
+  },
+  "no_response": 0,
+  "old_group_jobs": {
+   "SUCCEEDED": 7
+  }
+ },
+ "handoff": {
+  "stop_event": "kill",
+  "jobs": [
+   {
+    "job_id": 6,
+    "attempts_before": 1,
+    "kind": "lease_expired_takeover",
+    "ms_from_stop": 64503,
+    "resumed_log": true
+   },
+   {
+    "job_id": 7,
+    "attempts_before": 1,
+    "kind": "lease_expired_takeover",
+    "ms_from_stop": 76775,
+    "resumed_log": true
+   },
+   {
+    "job_id": 8,
+    "attempts_before": 1,
+    "kind": "lease_expired_takeover",
+    "ms_from_stop": 88025,
+    "resumed_log": true
+   },
+   {
+    "job_id": 9,
+    "attempts_before": 1,
+    "kind": "finished_same_lease",
+    "resumed_log": false,
+    "finished_ms_from_stop": 27731
+   }
+  ]
+ },
+ "stops": [],
+ "resumed_job_ids_in_logs": [
+  6,
+  7,
+  8
+ ],
+ "shutdown_log_lines": []
+}

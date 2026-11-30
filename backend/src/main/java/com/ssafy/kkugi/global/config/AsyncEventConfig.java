@@ -1,7 +1,10 @@
 package com.ssafy.kkugi.global.config;
 
+import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadPoolExecutor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -30,20 +33,52 @@ public class AsyncEventConfig {
     /** 이벤트 핸들러가 {@code @Async(AsyncEventConfig.EVENT_EXECUTOR)}로 고르는 실행기 이름. */
     public static final String EVENT_EXECUTOR = "eventExecutor";
 
+    public static final String RELAY_EXECUTOR = "eventRecoveryExecutor";
+    public static final String RELAY_ISOLATED_PROPERTY = "kkugi.event.publication.relay-isolated";
+
     static final int THREADS = 4;
+    static final int RECOVERY_THREADS = 2;
+    static final int RECOVERY_QUEUE_CAPACITY = 200;
     static final int QUEUE_CAPACITY = 500;
     static final int AWAIT_TERMINATION_SECONDS = 8;
     public static final String THREAD_NAME_PREFIX = "event-";
+    public static final String RECOVERY_THREAD_NAME_PREFIX = THREAD_NAME_PREFIX + "recovery-";
 
     @Bean(EVENT_EXECUTOR)
-    ThreadPoolTaskExecutor eventExecutor() {
+    ThreadPoolTaskExecutor eventExecutor(
+            @Value("${" + RELAY_ISOLATED_PROPERTY + ":true}") String isolation) {
+        boolean isolated = "true".equalsIgnoreCase(isolation);
+        int threads = isolated ? THREADS - RECOVERY_THREADS : THREADS;
+        int queueCapacity = isolated ? QUEUE_CAPACITY - RECOVERY_QUEUE_CAPACITY : QUEUE_CAPACITY;
+        return executor(threads, queueCapacity, THREAD_NAME_PREFIX, new WarnAndCallerRuns());
+    }
+
+    @Bean(RELAY_EXECUTOR)
+    @ConditionalOnProperty(
+            name = RELAY_ISOLATED_PROPERTY,
+            havingValue = "true",
+            matchIfMissing = true)
+    ThreadPoolTaskExecutor eventRecoveryExecutor() {
+        // 거절된 복구 작업의 발행 기록은 DB에 남는다.
+        return executor(
+                RECOVERY_THREADS,
+                RECOVERY_QUEUE_CAPACITY,
+                RECOVERY_THREAD_NAME_PREFIX,
+                new ThreadPoolExecutor.AbortPolicy());
+    }
+
+    private ThreadPoolTaskExecutor executor(
+            int threads,
+            int queueCapacity,
+            String threadNamePrefix,
+            RejectedExecutionHandler rejectionHandler) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         // core와 max가 다르면 대기열이 꽉 찬 뒤에야 스레드가 늘어 연결 상한을 예측하기 어렵다
-        executor.setCorePoolSize(THREADS);
-        executor.setMaxPoolSize(THREADS);
-        executor.setQueueCapacity(QUEUE_CAPACITY);
-        executor.setThreadNamePrefix(THREAD_NAME_PREFIX);
-        executor.setRejectedExecutionHandler(new WarnAndCallerRuns());
+        executor.setCorePoolSize(threads);
+        executor.setMaxPoolSize(threads);
+        executor.setQueueCapacity(queueCapacity);
+        executor.setThreadNamePrefix(threadNamePrefix);
+        executor.setRejectedExecutionHandler(rejectionHandler);
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(AWAIT_TERMINATION_SECONDS);
         return executor;
@@ -59,14 +94,13 @@ public class AsyncEventConfig {
         public void rejectedExecution(Runnable task, ThreadPoolExecutor executor) {
             if (executor.isShutdown()) {
                 log.warn("이벤트 실행기가 종료 중이라 넣은 스레드가 직접 실행한다.");
-                task.run();
-                return;
+            } else {
+                log.warn(
+                        "이벤트 대기열이 꽉 차서 넣은 스레드가 직접 실행한다. queued={}, active={}",
+                        executor.getQueue().size(),
+                        executor.getActiveCount());
             }
-            log.warn(
-                    "이벤트 대기열이 꽉 차서 넣은 스레드가 직접 실행한다. queued={}, active={}",
-                    executor.getQueue().size(),
-                    executor.getActiveCount());
-            super.rejectedExecution(task, executor);
+            task.run();
         }
     }
 }

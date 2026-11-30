@@ -1,0 +1,15 @@
+slot_up 1795859588712 blue 192.168.0.5 kkugi-807-backend:phase-par boot=24s
+load_start 1795859599182 
+event_start 1795859659712 
+deploy_start 1795859660194 blue->green kkugi-807-backend:phase-par
+b_created 1795859661696 green
+slot_ip 1795859663218 green 192.168.0.9 kkugi-807-backend:phase-par
+b_up 1795859676682 green 13s
+reload_both 1795859679133 
+a_stop_request 1795859692143 blue inflight_ai=2
+a_stopped 1795859724277 blue stop_ms=31241 exit=143
+reload_b_only 1795859726687 
+event_end 1795859727192 
+ai_load_stop 1795859847788 
+drain_done 1795859923737 active=0
+load_end 1795859925097 

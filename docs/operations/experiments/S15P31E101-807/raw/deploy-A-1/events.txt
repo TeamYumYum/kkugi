@@ -1,0 +1,15 @@
+slot_up 1795795459233 blue 192.168.0.5 kkugi-805-backend:72c0f34d boot=21s
+load_start 1795795470270 
+event_start 1795795530844 
+deploy_start 1795795531321 blue->green kkugi-807-backend:f66585a8
+b_created 1795795532659 green
+slot_ip 1795795533990 green 192.168.0.9 kkugi-807-backend:f66585a8
+b_up 1795795547634 green 13s
+reload_both 1795795550062 
+a_stop_request 1795795552011 blue inflight_ai=0
+a_stopped 1795795554248 blue stop_ms=1267 exit=143
+reload_b_only 1795795556287 
+event_end 1795795556845 
+ai_load_stop 1795795677475 
+drain_done 1795795754726 active=0
+load_end 1795795756029 
