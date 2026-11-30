@@ -235,7 +235,8 @@ class RecoveryAdmissionTest {
                             immediate,
                             factory.getBeanProvider(TaskExecutor.class),
                             transactionManager,
-                            new SimpleMeterRegistry());
+                            new SimpleMeterRegistry(),
+                            true);
             var event = TestDurableEvent.of("dedicated");
             var pending = new Pending(42, handler, sender.write(event), NOW, 2);
 
@@ -255,7 +256,8 @@ class RecoveryAdmissionTest {
                 executor,
                 factory.getBeanProvider(TaskExecutor.class),
                 transactionManager,
-                new SimpleMeterRegistry());
+                new SimpleMeterRegistry(),
+                true);
     }
 
     private EventPublication dueRow(String handlerId) {

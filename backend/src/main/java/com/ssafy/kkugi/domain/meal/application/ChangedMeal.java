@@ -11,10 +11,12 @@ import java.util.List;
  * 고친 뒤 식사의 읽기 값. 쓰기 트랜잭션 안에서 만들어 트랜잭션 밖에서 항목을 지연 로딩하지 않게 한다.
  *
  * @param eatenAt 한국 시간
+ * @param version 수정·삭제 조건부 쓰기에 쓰는 행 버전
  */
 public record ChangedMeal(
         long id,
         String clientUuid,
+        long version,
         LocalDateTime eatenAt,
         MealType mealType,
         List<MealItem> items,
@@ -24,17 +26,19 @@ public record ChangedMeal(
     public ChangedMeal(
             long id,
             String clientUuid,
+            long version,
             LocalDateTime eatenAt,
             MealType mealType,
             List<MealItem> items,
             Nutrition totalNutrition) {
-        this(id, clientUuid, eatenAt, mealType, items, totalNutrition, null);
+        this(id, clientUuid, version, eatenAt, mealType, items, totalNutrition, null);
     }
 
     static ChangedMeal from(Meal meal, MealPhotoView photo) {
         return new ChangedMeal(
                 meal.getId(),
                 meal.getClientUuid(),
+                MealView.versionOf(meal),
                 meal.getEatenAt(),
                 meal.getMealType(),
                 meal.getItems(),

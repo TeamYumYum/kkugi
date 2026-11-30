@@ -20,6 +20,11 @@ public record ChangedMealResponse(
                         example = "0b7e3c2a-5f1d-4c8e-9a6b-2d4f8e1c7a90")
                 String clientUuid,
         @Schema(
+                        description = "수정·삭제 때 If-Match로 보내는 행 버전",
+                        requiredMode = Schema.RequiredMode.REQUIRED,
+                        example = "1")
+                long version,
+        @Schema(
                         description = "식사한 시각(한국 시간, +09:00)",
                         requiredMode = Schema.RequiredMode.REQUIRED,
                         example = "2026-10-20T12:30:00+09:00")
@@ -43,6 +48,7 @@ public record ChangedMealResponse(
         return new ChangedMealResponse(
                 meal.id(),
                 meal.clientUuid(),
+                meal.version(),
                 meal.eatenAt().atZone(SEOUL).toOffsetDateTime(),
                 meal.mealType(),
                 meal.items().stream().map(ChangedMealItemResponse::from).toList(),

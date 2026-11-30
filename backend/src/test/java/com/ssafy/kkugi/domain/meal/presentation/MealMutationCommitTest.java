@@ -112,46 +112,70 @@ class MealMutationCommitTest {
         assertThat(isDeleted(mealId)).isTrue();
     }
 
-    // T21. 같은 식사에 동시에 온 수정은 한 줄로 적용된다. 모두 200이고, 잃어버린 수정이 없으며, 항목이 섞이지 않는다
+    // 같은 출발 버전으로 동시에 온 수정은 하나만 200이고, 나머지는 409이며 최종은 성공한 수정이다
     @Test
-    void 동시에_고쳐도_모두_한_줄로_적용된다() throws Exception {
+    void 같은_버전으로_동시에_고치면_하나만_적용된다() throws Exception {
         long mealId = saveToday("떡볶이");
         int requests = 8;
+        long expected = version(mealId);
 
         List<MockHttpServletResponse> responses =
                 runTogether(
                         requests,
-                        i -> patchMeal(mealId, body("DINNER", "동시" + i + "-가", "동시" + i + "-나")));
+                        i ->
+                                patchMeal(
+                                        mealId,
+                                        body("DINNER", "동시" + i + "-가", "동시" + i + "-나"),
+                                        expected));
 
+        int applied = 0;
+        String winner = null;
         for (int i = 0; i < requests; i++) {
             MockHttpServletResponse response = responses.get(i);
-            assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
-            // 각 응답은 그 요청을 적용한 직후의 상태다
-            assertThat(responseFoodNames(response))
-                    .containsExactly("동시" + i + "-가", "동시" + i + "-나");
+            if (response.getStatus() == 200) {
+                applied++;
+                assertThat(responseFoodNames(response))
+                        .containsExactly("동시" + i + "-가", "동시" + i + "-나");
+                winner = "동시" + i;
+            } else {
+                assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(409);
+                JsonNode root = objectMapper.readTree(response.getContentAsString());
+                assertThat(root.at("/error/code").asText()).isEqualTo("MEAL_VERSION_CONFLICT");
+                assertThat(root.at("/data/deleted").asBoolean()).isFalse();
+            }
         }
-        assertThat(version(mealId)).isEqualTo((long) requests);
-        List<String> finalNames = foodNames(mealId);
-        assertThat(finalNames).hasSize(2);
-        String winner = finalNames.get(0).substring(0, finalNames.get(0).indexOf('-'));
-        assertThat(finalNames).containsExactly(winner + "-가", winner + "-나");
+        assertThat(applied).isEqualTo(1);
+        assertThat(version(mealId)).isEqualTo(expected + 1);
+        assertThat(foodNames(mealId)).containsExactly(winner + "-가", winner + "-나");
     }
 
-    // T21. 수정과 삭제가 함께 와도 500이 없다. 삭제보다 먼저 잠금을 얻은 수정만 적용되고, 뒤의 수정은 지운 식사라 409다
+    // 같은 출발 버전으로 수정과 삭제가 함께 오면 하나만 성공한다. 삭제가 성공하면 식사는 지워진 채로 남는다
     @Test
-    void 동시에_고치고_지워도_한_줄로_적용된다() throws Exception {
+    void 같은_버전으로_동시에_고치고_지우면_하나만_적용된다() throws Exception {
         long mealId = saveToday("떡볶이");
         int patches = 6;
+        long expected = version(mealId);
 
         List<MockHttpServletResponse> responses =
                 runTogether(
                         patches + 1,
                         i ->
                                 i == patches
-                                        ? deleteMeal(mealId)
-                                        : patchMeal(mealId, body("DINNER", "동시" + i)));
+                                        ? deleteMeal(mealId, expected)
+                                        : patchMeal(mealId, body("DINNER", "동시" + i), expected));
 
-        assertThat(responses.get(patches).getStatus()).isEqualTo(200);
+        boolean deleteWon = responses.get(patches).getStatus() == 200;
+        if (!deleteWon) {
+            assertThat(responses.get(patches).getStatus())
+                    .as(responses.get(patches).getContentAsString())
+                    .isEqualTo(409);
+            assertThat(
+                            objectMapper
+                                    .readTree(responses.get(patches).getContentAsString())
+                                    .at("/error/code")
+                                    .asText())
+                    .isEqualTo("MEAL_VERSION_CONFLICT");
+        }
         int applied = 0;
         for (MockHttpServletResponse response : responses.subList(0, patches)) {
             if (response.getStatus() == 200) {
@@ -163,11 +187,54 @@ class MealMutationCommitTest {
                                         .readTree(response.getContentAsString())
                                         .at("/error/code")
                                         .asText())
-                        .isEqualTo("MEAL_ALREADY_DELETED");
+                        .isIn("MEAL_VERSION_CONFLICT", "MEAL_ALREADY_DELETED");
             }
         }
-        assertThat(isDeleted(mealId)).isTrue();
-        assertThat(version(mealId)).isEqualTo(applied + 1L);
+        assertThat(applied + (deleteWon ? 1 : 0)).isEqualTo(1);
+        assertThat(isDeleted(mealId)).isEqualTo(deleteWon);
+    }
+
+    @Test
+    void 낡은_버전으로_고치면_현재_상태를_담아_거절한다() throws Exception {
+        long mealId = saveToday("떡볶이");
+        mockMvc.perform(patchMeal(mealId, body("SNACK", "김밥")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"));
+        long current = version(mealId);
+
+        mockMvc.perform(patchMeal(mealId, body("SNACK", "라면"), current - 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("MEAL_VERSION_CONFLICT"))
+                .andExpect(jsonPath("$.data.version").value((int) current))
+                .andExpect(jsonPath("$.data.deleted").value(false))
+                .andExpect(jsonPath("$.data.meal.items[0].foodName").value("김밥"));
+
+        assertThat(foodNames(mealId)).containsExactly("김밥");
+        assertThat(version(mealId)).isEqualTo(current);
+    }
+
+    @Test
+    void If_Match가_없거나_형식이_틀리면_고치지_않는다() throws Exception {
+        long mealId = saveToday("떡볶이");
+        mockMvc.perform(
+                        authorized(
+                                patch("/api/v1/meals/" + mealId)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(body("SNACK", "김밥"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+        mockMvc.perform(patchMeal(mealId, body("SNACK", "김밥"), "W/\"abc\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+        assertThat(foodNames(mealId)).containsExactly("떡볶이");
+    }
+
+    @Test
+    void 따옴표_쓴_If_Match로_고친다() throws Exception {
+        long mealId = saveToday("떡볶이");
+        mockMvc.perform(patchMeal(mealId, body("SNACK", "김밥"), "\"" + version(mealId) + "\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].foodName").value("김밥"));
     }
 
     // T22. 첫 시도가 커밋 직전에 경합으로 실패하면 이미 DB에 보낸 변경까지 롤백하고, 새 트랜잭션에서 다시 읽어 한 번만 적용한다
@@ -311,14 +378,30 @@ class MealMutationCommitTest {
     }
 
     private MockHttpServletRequestBuilder patchMeal(long mealId, String body) {
+        return patchMeal(mealId, body, Long.toString(version(mealId)));
+    }
+
+    private MockHttpServletRequestBuilder patchMeal(
+            long mealId, String body, long expectedVersion) {
+        return patchMeal(mealId, body, Long.toString(expectedVersion));
+    }
+
+    private MockHttpServletRequestBuilder patchMeal(long mealId, String body, String ifMatch) {
         return authorized(
                 patch("/api/v1/meals/" + mealId)
+                        .header(HttpHeaders.IF_MATCH, ifMatch)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body));
     }
 
     private MockHttpServletRequestBuilder deleteMeal(long mealId) {
-        return authorized(delete("/api/v1/meals/" + mealId));
+        return deleteMeal(mealId, version(mealId));
+    }
+
+    private MockHttpServletRequestBuilder deleteMeal(long mealId, long expectedVersion) {
+        return authorized(
+                delete("/api/v1/meals/" + mealId)
+                        .header(HttpHeaders.IF_MATCH, Long.toString(expectedVersion)));
     }
 
     private MockHttpServletRequestBuilder authorized(MockHttpServletRequestBuilder request) {

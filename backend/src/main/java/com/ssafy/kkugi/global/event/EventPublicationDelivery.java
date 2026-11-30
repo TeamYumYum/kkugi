@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Component;
@@ -45,6 +46,7 @@ class EventPublicationDelivery {
     private final TaskExecutor recoveryExecutor;
     private final TransactionOperations transactions;
     private final MeterRegistry meterRegistry;
+    private final boolean dispatchEnabled;
     private final JsonMapper payloads = JsonMapper.builder().build();
 
     EventPublicationDelivery(
@@ -54,13 +56,15 @@ class EventPublicationDelivery {
             @Qualifier(AsyncEventConfig.RELAY_EXECUTOR)
                     ObjectProvider<TaskExecutor> recoveryExecutor,
             PlatformTransactionManager transactionManager,
-            MeterRegistry meterRegistry) {
+            MeterRegistry meterRegistry,
+            @Value("${kkugi.event.publication.dispatch-enabled:true}") boolean dispatchEnabled) {
         this.repository = repository;
         this.time = time;
         this.executor = executor;
         this.recoveryExecutor = recoveryExecutor.getIfAvailable(() -> executor);
         this.transactions = new TransactionTemplate(transactionManager);
         this.meterRegistry = meterRegistry;
+        this.dispatchEnabled = dispatchEnabled;
     }
 
     /** 이벤트 본문을 기록에 남길 JSON으로 만든다. 실패하면 예외가 나서 발행한 쪽의 저장도 롤백된다(D1). */
@@ -73,6 +77,10 @@ class EventPublicationDelivery {
      * 않는다(AsyncEventConfig 주석).
      */
     void submit(Pending pending) {
+        // 동시성 하네스처럼 핸들러가 검사 대상이 아니면 끈다. 발행 기록 줄은 이미 같은 트랜잭션에 쓰였다.
+        if (!dispatchEnabled) {
+            return;
+        }
         executor.execute(
                 () -> {
                     if (Thread.currentThread()
@@ -88,6 +96,10 @@ class EventPublicationDelivery {
 
     /** 복구 슬롯의 반환은 대기·실행이 끝날 때 또는 실행기에 맡기지 못했을 때 한 번만 수행한다. */
     boolean submitRecovery(Pending pending, Runnable releaseSlot) {
+        if (!dispatchEnabled) {
+            releaseSlot.run();
+            return false;
+        }
         Thread submitter = Thread.currentThread();
         AtomicBoolean submitting = new AtomicBoolean(true);
         AtomicBoolean released = new AtomicBoolean();

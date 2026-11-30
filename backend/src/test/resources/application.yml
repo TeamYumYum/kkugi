@@ -29,6 +29,10 @@ kkugi:
       relay-enabled: false
       # 매일 도는 발행 기록 정리를 끈다. 테스트는 정리를 직접 부른다(S15P31E101-792)
       cleanup-enabled: false
+  meal:
+    idempotency:
+      # 매일 도는 식사 멱등 키 정리를 끈다. 테스트는 정리를 직접 부른다
+      cleanup-enabled: false
   coaching:
     last-meal:
       batch-enabled: false

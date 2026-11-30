@@ -28,9 +28,10 @@ public record MealChangeRequest(
                 List<@NotNull @Valid MealItemRequest> items) {
 
     /** {@code items}가 없으면 빈 목록으로 넘겨 {@code MEAL_ITEM_REQUIRED}가 나게 한다. */
-    public MealChangeCommand toCommand(long memberId, long mealId) {
+    public MealChangeCommand toCommand(long memberId, long mealId, long expectedVersion) {
         List<MealItemCommand> itemCommands =
                 items == null ? List.of() : items.stream().map(MealItemRequest::toCommand).toList();
-        return new MealChangeCommand(memberId, mealId, eatenAt, mealType, itemCommands);
+        return new MealChangeCommand(
+                memberId, mealId, eatenAt, mealType, itemCommands, expectedVersion);
     }
 }
