@@ -21,6 +21,11 @@ public record MealPhotoView(
         Boolean corrected,
         String photoUrl) {
 
+    /** 주소만 바꾼 사본. 보관한 읽기 값의 presigned URL은 만료되므로, 다시 돌려줄 때 새로 서명한 주소로 바꾼다. */
+    MealPhotoView withPhotoUrl(String newPhotoUrl) {
+        return new MealPhotoView(recognitionId, status, regions, corrected, newPhotoUrl);
+    }
+
     static MealPhotoView of(
             MealPhotoRecognition recognition, List<MealItem> items, String photoUrl) {
         List<RecognitionRegion> regions = recognition.getRegions();
