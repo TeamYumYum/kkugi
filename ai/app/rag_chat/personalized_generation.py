@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.server_config import RAG_ORCHESTRATORS, load_settings
 from app.services import claude_service
 from app.services.rag_output import _object
 from .direct.label_proof import label_result
@@ -303,36 +304,70 @@ def _log_rejection(error, attempt):
                                 repairable=isinstance(error, Mismatch))))
 
 
+_ADVICE = re.compile(r"추천|선택|조합|메뉴|어떻게|뭘|뭐|방법|해석|평가")
+_FOLLOW_UP = re.compile(r"^\s*(?:그럼|그중|그거|그건|거기에|대신)")
+
+
+def _retrieval_plan(request):
+    """(skip retrieval, retrieval query). Shared by the legacy function and the LCEL chain."""
+    previous = request.previousQuestion
+    # Reports already provide their provenance; a pure account lookup has
+    # no external source to cite. Advice may still use retrieved documents.
+    asks_for_advice = _ADVICE.search(request.question)
+    record_lookup = request.route.diet or request.route.workout
+    query = request.question
+    if previous and _FOLLOW_UP.match(query):
+        query = f"{previous} {query}"
+    return bool(record_lookup and not asks_for_advice), query
+
+
+def _context(request, summary, hits):
+    return dict(question=request.question, previousQuestion=request.previousQuestion,
+                route=request.route.model_dump(), summary=summary,
+                sources=[dict(id=h["id"], title=h["title"], text=h["text"]) for h in hits])
+
+
+def _repair_context(context, raw, mismatch):
+    # One repair only: the same evidence, the first draft, and what failed. The repaired draft must pass
+    # the same validation (S15P31E101-768).
+    problem = dict(issue=_REPAIRABLE[str(mismatch)], values=mismatch.values)
+    return dict(context, draft=json.loads(raw, object_pairs_hook=_object), problem=problem)
+
+
+async def _legacy(request, summary):
+    skip, query = _retrieval_plan(request)
+    hits = [] if skip else await run_inference(retrieve_evidence, query)
+    context = _context(request, summary, hits)
+    raw = await _generate(json.dumps(context, ensure_ascii=False), SYSTEM)
+    try:
+        return _checked(raw, request, summary, hits, attempt=1)
+    except Mismatch as mismatch:
+        repair = _repair_context(context, raw, mismatch)
+        raw = await _generate(json.dumps(repair, ensure_ascii=False), REPAIR_SYSTEM)
+        try:
+            return _checked(raw, request, summary, hits, attempt=2)
+        except Mismatch:
+            raise ChatFailure("ANSWER_VALIDATION_FAILED") from None
+
+
+def _orchestrator():
+    value = load_settings().rag_orchestrator
+    if value not in RAG_ORCHESTRATORS:
+        # An unknown value must not silently pick a path (same rule as LLM_PROVIDER).
+        logger.warning(json.dumps(dict(event="chat_orchestrator_invalid")))
+        raise ChatFailure("RAG_NOT_READY")
+    return value
+
+
 async def answer(request):
     summary = _summary(request)
     if claude_service.is_mock():
         status, text, citations = "insufficient_evidence", "모의 실행에서는 실제 꾸기 답변을 생성하지 않아요.", []
+    elif _orchestrator() == "lcel":
+        from .lc.chain import run_personal_chain
+        status, text, citations = await run_personal_chain(request, summary)
     else:
-        previous = request.previousQuestion
-        # Reports already provide their provenance; a pure account lookup has
-        # no external source to cite. Advice may still use retrieved documents.
-        asks_for_advice = re.search(r"추천|선택|조합|메뉴|어떻게|뭘|뭐|방법|해석|평가", request.question)
-        record_lookup = request.route.diet or request.route.workout
-        query = request.question
-        if previous and re.match(r"^\s*(?:그럼|그중|그거|그건|거기에|대신)", query):
-            query = f"{previous} {query}"
-        hits = [] if record_lookup and not asks_for_advice else await run_inference(retrieve_evidence, query)
-        context = dict(question=request.question, previousQuestion=previous,
-                       route=request.route.model_dump(), summary=summary,
-                       sources=[dict(id=h["id"], title=h["title"], text=h["text"]) for h in hits])
-        raw = await _generate(json.dumps(context, ensure_ascii=False), SYSTEM)
-        try:
-            status, text, citations = _checked(raw, request, summary, hits, attempt=1)
-        except Mismatch as mismatch:
-            # One repair only: the same evidence, the first draft, and what failed. The repaired draft must pass
-            # the same validation (S15P31E101-768).
-            problem = dict(issue=_REPAIRABLE[str(mismatch)], values=mismatch.values)
-            repair = dict(context, draft=json.loads(raw, object_pairs_hook=_object), problem=problem)
-            raw = await _generate(json.dumps(repair, ensure_ascii=False), REPAIR_SYSTEM)
-            try:
-                status, text, citations = _checked(raw, request, summary, hits, attempt=2)
-            except Mismatch:
-                raise ChatFailure("ANSWER_VALIDATION_FAILED") from None
+        status, text, citations = await _legacy(request, summary)
     if status == "answered":
         yield "answer", dict(seq=1, text=text, citations=citations)
     yield "done", dict(status=status, claimCount=int(status == "answered"),

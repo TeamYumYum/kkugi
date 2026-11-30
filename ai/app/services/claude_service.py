@@ -2,7 +2,8 @@
 
 - `CLAUDE_MOCK=true`(기본): 외부 호출 없이 고정 응답을 돌려준다.
 - `CLAUDE_MOCK=false`: `LLM_PROVIDER`가 비었거나 `claude`면 SSAFY GMS(Anthropic Messages API 호환)로,
-  `openai`면 OpenAI Chat Completions로 호출한다(S15P31E101-517). 고른 공급자 한 곳만 부른다.
+  `openai`면 OpenAI Chat Completions로(S15P31E101-517), `xai`면 같은 형식으로 xAI(Grok)에
+  호출한다(S15P31E101-822). 고른 공급자 한 곳만 부른다.
   함수 이름과 사용법은 공급자와 관계없이 같다. OpenAI에서는 사진 호출(`call_claude_vision`)을 아직 지원하지 않는다.
   `GMS_API_KEY`·`GMS_BASE_URL`이 없으면 조용히 mock으로 떨어지지 않고 명확한 오류를 낸다.
 - 실제 호출 1건마다 지연·토큰·비용을 구조화 로그(`ai.claude`)로 남긴다.
@@ -57,6 +58,13 @@ MOCK_VISION_RESPONSE = json.dumps(
 _PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
     "claude-haiku-4-5-20251001": (1.00, 5.00),
     "claude-opus-4-5-20251101": (5.00, 25.00),
+    # xAI 200k 토큰 미만 단가. 출처: docs.x.ai/docs/models (2026-11-30 확인, S15P31E101-822)
+    "grok-4.20-0309-non-reasoning": (1.25, 2.50),
+    "grok-4.20-0309-reasoning": (1.25, 2.50),
+    "grok-4.3": (1.25, 2.50),
+    "grok-4.5": (2.00, 6.00),
+    "grok-4.6": (2.00, 6.00),
+    "grok-4.7": (2.00, 6.00),
 }
 
 # 로그에 실어도 되는 호출 맥락 키. 프롬프트·개인정보가 로그로 새지 않게 허용 목록으로 둔다.
@@ -150,9 +158,10 @@ async def call_claude_vision(
     settings = settings or load_settings()
     if settings.claude_mock:
         return MOCK_VISION_RESPONSE
-    if _provider(settings) == "openai":
+    provider = _provider(settings)
+    if provider != "claude":
         # 지금 호출처가 없어 이미지 형식 변환은 만들지 않았다(S15P31E101-517 Q4)
-        raise ClaudeConfigError("LLM_PROVIDER=openai에서는 사진 호출을 아직 지원하지 않습니다.")
+        raise ClaudeConfigError(f"LLM_PROVIDER={provider}에서는 사진 호출을 아직 지원하지 않습니다.")
 
     content = [
         {
@@ -186,8 +195,10 @@ async def _post_messages(
     system: str | None = None,
     on_metadata: Callable[[CallMetadata], None] | None = None,
 ) -> str:
-    if _provider(settings) == "openai":
+    provider = _provider(settings)
+    if provider in _OPENAI_COMPATIBLE:
         return await _post_openai(
+            provider=provider,
             kind=kind,
             content=content,
             max_tokens=max_tokens,
@@ -255,20 +266,30 @@ async def _post_messages(
     )
 
 
-_PROVIDERS = ("claude", "openai")
+_PROVIDERS = ("claude", "openai", "xai")
+# OpenAI Chat Completions 형식을 받는 공급자. xAI는 같은 경로·본문을 받는다(S15P31E101-822).
+_OPENAI_COMPATIBLE = ("openai", "xai")
 
 
 def _provider(settings: Settings) -> str:
     """설정한 공급자. 모르는 값이면 조용히 기본값으로 떨어지지 않고 바로 알린다."""
     if settings.llm_provider not in _PROVIDERS:
         raise ClaudeConfigError(
-            f"LLM_PROVIDER는 {' 또는 '.join(_PROVIDERS)}여야 합니다. infra/.env(또는 셸 환경)를 확인하세요."
+            f"LLM_PROVIDER는 {', '.join(_PROVIDERS)} 중 하나여야 합니다. infra/.env(또는 셸 환경)를 확인하세요."
         )
     return settings.llm_provider
 
 
+def _compatible_endpoint(settings: Settings, provider: str) -> tuple[str, str, str, str]:
+    """(주소, 키, 모델, 키 변수 이름). 호출처는 공급자를 모른다."""
+    if provider == "xai":
+        return settings.xai_base_url, settings.xai_api_key, settings.xai_model, "XAI_API_KEY"
+    return settings.openai_base_url, settings.openai_api_key, settings.openai_model, "OPENAI_API_KEY"
+
+
 async def _post_openai(
     *,
+    provider: str = "openai",
     kind: str,
     content: str,
     max_tokens: int,
@@ -279,26 +300,28 @@ async def _post_openai(
     system: str | None = None,
     on_metadata: Callable[[CallMetadata], None] | None = None,
 ) -> str:
-    """OpenAI Chat Completions로 글 하나를 보낸다. 모델은 호출처 인자가 아니라 `OPENAI_MODEL`이다.
+    """OpenAI 호환 Chat Completions로 글 하나를 보낸다. 모델은 호출처 인자가 아니라 `OPENAI_MODEL`·`XAI_MODEL`이다.
 
     호출처가 넘기는 모델 이름은 Claude 모델이라 OpenAI에 보내면 실패하기 때문이다(S15P31E101-517 D5).
+    본문은 model·max_completion_tokens·messages 세 필드만 보낸다. Grok 추론 모델이 거부하는
+    presence_penalty·frequency_penalty·stop과 모델마다 지원이 다른 reasoning_effort는 넣지 않는다.
     """
-    if not settings.openai_api_key:
+    base_url, api_key, model, key_name = _compatible_endpoint(settings, provider)
+    if not api_key:
         raise ClaudeConfigError(
-            "LLM_PROVIDER=openai인데 OPENAI_API_KEY가 비어 있습니다. "
+            f"LLM_PROVIDER={provider}인데 {key_name}가 비어 있습니다. "
             "infra/.env(또는 셸 환경)에 값을 넣거나 CLAUDE_MOCK=true로 두세요."
         )
 
-    model = settings.openai_model
     start = time.monotonic()
     try:
         async with httpx.AsyncClient(
-            base_url=settings.openai_base_url, timeout=timeout, transport=transport
+            base_url=base_url, timeout=timeout, transport=transport
         ) as client:
             response = await client.post(
                 "/v1/chat/completions",
                 headers={
-                    "Authorization": f"Bearer {settings.openai_api_key}",
+                    "Authorization": f"Bearer {api_key}",
                     "content-type": "application/json",
                 },
                 json={
@@ -317,7 +340,7 @@ async def _post_openai(
             usage=None,
             error=f"{type(e).__name__}: {e}",
             log_context=log_context,
-            provider="openai",
+            provider=provider,
         )
         raise
 
@@ -335,7 +358,7 @@ async def _post_openai(
             "output_tokens": usage.get("completion_tokens", 0),
         },
         log_context=log_context,
-        provider="openai",
+        provider=provider,
     )
     choices = body.get("choices") or []
     if on_metadata is not None:
@@ -373,7 +396,7 @@ def _log_claude_call(
 
     payload = {
         "event": "claude_call",
-        "provider": provider,  # "claude" | "openai"
+        "provider": provider,  # "claude" | "openai" | "xai"
         "kind": kind,  # "text" | "vision"
         "model": model,
         "latency_ms": round(latency_ms, 1),
