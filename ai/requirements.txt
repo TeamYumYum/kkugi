@@ -12,6 +12,10 @@ pillow==12.3.0
 numpy==2.5.4
 python-multipart==0.0.32
 
+# v2 채팅 오케스트레이션(S15P31E101-822). langchain-core만 쓴다: LCEL·Retriever·ChatModel 인터페이스.
+# langchain·langchain-community·langchain-openai·벡터 DB는 넣지 않는다. LLM 호출은 call_claude를 거친다.
+langchain-core==1.8.5
+
 # 테스트
 pytest==9.1.1
 
