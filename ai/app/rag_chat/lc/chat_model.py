@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from app.services import claude_service
+from ..request_metrics import note_llm as _note_llm
 
 
 class GatewayChatModel(BaseChatModel):
@@ -36,8 +37,12 @@ class GatewayChatModel(BaseChatModel):
             raise ValueError("stop sequences are not sent (Grok reasoning models reject them)")
         system, prompt = self._split(messages)
         metadata = []
-        raw = await claude_service.call_claude(prompt, system=system, max_tokens=self.max_tokens,
-                                               on_metadata=metadata.append)
+        try:
+            raw = await claude_service.call_claude(prompt, system=system, max_tokens=self.max_tokens,
+                                                   on_metadata=metadata.append)
+        finally:
+            # The same per-request tokens and model as the legacy _generate (S15P31E101-823).
+            _note_llm(metadata)
         info = dict(calls=[_as_dict(item) for item in metadata])
         usage = {}
         tokens = [getattr(metadata[0], name, None) for name in ("input_tokens", "output_tokens")] if len(metadata) == 1 else []
