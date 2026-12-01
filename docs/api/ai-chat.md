@@ -76,4 +76,4 @@ Spring은 내부 `POST /ai/chat/v2`에 `question`, 선택적인 `previousQuestio
 
 v2의 분류 결과는 회원 기록 조회 범위만 정한다. 기간이 모호하거나 해당 기록이 없어도 현재 질문을 생성 단계에 전달한다. 실제 모델은 사용자에게 보낼 답변이나 필요한 추가 질문의 전문을 작성한다. 서버는 수치·단위와 인용 원문을 검증한 뒤 같은 본문을 전송한다.
 
-AI 내부 처리 순서는 `RAG_ORCHESTRATOR`(`legacy` 기본, `lcel`)로 고르며 이 계약의 요청·응답·오류 코드는 바뀌지 않는다. 생성 공급자는 `LLM_PROVIDER`(`openai`, `xai` 등)로 고른다. 근거와 측정은 [ADR-0036](../adr/0036-xai-provider-and-lcel-chat-orchestration.md).
+AI 내부 처리 순서는 `RAG_ORCHESTRATOR`(`auto` 기본, `legacy`, `lcel`)와 `RAG_LCEL_RATIO`(기본 0)로 고르며 이 계약의 요청·응답·오류 코드는 바뀌지 않는다. `/ai/chat/v2`는 선택 헤더 `X-Rollout-Key`(영숫자와 `._:-`, 1~128자, 한 번만)를 받아 비율 분기 키로 쓴다. 없으면 `X-Request-Id`를 쓰고, 형식이 틀리거나 두 번 오면 INVALID_INPUT 422다. 근거는 [ADR-0037](../adr/0037-rag-lcel-canary-rollout.md). 생성 공급자는 `LLM_PROVIDER`(`openai`, `xai` 등)로 고른다. 근거와 측정은 [ADR-0036](../adr/0036-xai-provider-and-lcel-chat-orchestration.md).

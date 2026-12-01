@@ -105,10 +105,15 @@ cd ai && python -c "import json; from app.main import app; json.dump(app.openapi
 
 기본 `CLAUDE_MOCK=true`에서는 외부 호출과 E5 로딩을 하지 않는다. 실제 영양 채팅은 `CLAUDE_MOCK=false`, `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, 공식 OpenAI 주소가 필요하다. 이 경로는 검증한 `gpt-5.4-2026-03-05`, reasoning none, 출력 650토큰으로 고정한다. `OPENAI_MODEL`은 다른 기능의 설정이며 이 고정 모델을 바꾸지 않는다.
 
-`/ai/chat/v2`의 처리 순서는 `RAG_ORCHESTRATOR`로 고른다(ADR-0036). 비우거나 `legacy`면 기존 코드, `lcel`이면 `app/rag_chat/lc`의
+`/ai/chat/v2`의 처리 순서는 `RAG_ORCHESTRATOR`로 고른다(ADR-0036). `legacy`면 기존 코드, `lcel`이면 `app/rag_chat/lc`의
 LangChain LCEL 체인(계획 → 검색 생략 분기 → E5 문서 검색 0.857 → 문맥 → `call_claude` 생성 → 검증·수정 1회)이다. 두 방식은 같은 요청을
 같은 공급자에 보내고 같은 답을 낸다. `lcel`은 단계별 지연·토큰을 `chat_stage_timing` 로그(로거 `ai.personal_chat.stages`) 한 줄로 남긴다(질문 본문은 남기지 않는다).
 그 밖의 값이면 채팅이 RAG_NOT_READY 503이 된다. v1 `/ai/chat`과 RAG 실험 실행기는 이 설정을 읽지 않으며 OpenAI 전용이다.
+
+비우거나 `auto`(기본)면 `RAG_LCEL_RATIO`(0~100, 기본 0) 비율의 요청만 `lcel`로 보낸다(ADR-0037). 분기 키는 `X-Rollout-Key` 헤더, 없으면 `X-Request-Id`의
+해시라 같은 키는 늘 같은 경로다. `legacy`·`lcel`은 비율과 상관없이 모든 요청을 강제한다. `lcel`에서 예상 밖 예외가 나면 그 요청은 legacy가 답한다.
+요청마다 `chat_request_metrics` 로그(로거 `ai.personal_chat.requests`) 한 줄이 경로, 라우트, 지연, 결과, 대체 여부, 0.857 이후 근거 수, 토큰, 공급자·모델을 남긴다.
+`python ai/scripts/rag_chat_metrics.py <로그>`가 경로별로 집계한다. 전환 절차는 [LCEL 비율 전환 Runbook](../docs/operations/runbooks/rag-lcel-rollout.md).
 
 E5는 텍스트를 벡터로 바꾸는 모델이며 답변을 생성하지 않는다. CPU ONNX Runtime과 tokenizers만 사용한다. Torch·Transformers·llama.cpp는 서비스 의존성이 아니다. 오프라인 환경에서 다음과 같이 모델을 변환한 뒤 `MODEL_CACHE_DIR/rag-chat`에 encoder.onnx, tokenizer.json, chunks.json, vectors.npy, manifest.json을 배치한다. 원본은 intfloat/multilingual-e5-small, revision 614241f622f53c4eeff9890bdc4f31cfecc418b3과 검증된 SO/e5 인덱스다. 파일은 Git에 커밋하지 않는다.
 
