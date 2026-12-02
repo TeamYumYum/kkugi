@@ -1,12 +1,6 @@
 package com.ssafy.kkugi.domain.growth.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
@@ -61,9 +55,8 @@ class MealRecordBadgeAwardTest extends RecordBadgeAwardTestSupport {
         awaitHandlers();
 
         assertThat(earnedCodes()).containsExactly(DIET_FIRST, PROTEIN_500);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(PROTEIN_500)), anyString());
-        verify(badgeNotifier, times(1)).notifyAwarded(anyLong(), anyLong(), anyString());
+        assertThat(cumulativeNotices(PROTEIN_500)).isEqualTo(1);
+        assertThat(cumulativeNotices()).isEqualTo(1);
     }
 
     // 저장 컨트롤러의 첫 기록 지급 시도와 핸들러의 지급이 겹쳐도 누적 뱃지는 한 번만 지급하고 한 번만 알린다.
@@ -78,8 +71,7 @@ class MealRecordBadgeAwardTest extends RecordBadgeAwardTestSupport {
         awaitHandlers();
 
         assertThat(earnedRows(PROTEIN_500)).isEqualTo(1);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(PROTEIN_500)), anyString());
+        assertThat(cumulativeNotices(PROTEIN_500)).isEqualTo(1);
         assertThat(publications(ON_MEAL_RECORDED))
                 .singleElement()
                 .satisfies(row -> assertThat(row.processed()).isTrue());
@@ -102,8 +94,7 @@ class MealRecordBadgeAwardTest extends RecordBadgeAwardTestSupport {
                 .singleElement()
                 .satisfies(row -> assertThat(row.processed()).isTrue());
         assertThat(earnedCodes()).containsExactly(DIET_FIRST, PROTEIN_500);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(PROTEIN_500)), anyString());
+        assertThat(cumulativeNotices(PROTEIN_500)).isEqualTo(1);
     }
 
     // T18. 같은 clientUuid의 높은 순번 재전송으로 490g에서 520g이 되어도 같은 결과다. 같은 순번 재전송은 줄을 만들지 않는다
@@ -119,7 +110,7 @@ class MealRecordBadgeAwardTest extends RecordBadgeAwardTestSupport {
         assertThat(publications(ON_MEAL_RECORDED)).hasSize(1);
         assertThat(publications(ON_MEAL_CHANGED)).isEmpty();
         assertThat(earnedCodes()).containsExactly(DIET_FIRST);
-        verify(badgeNotifier, never()).notifyAwarded(anyLong(), anyLong(), anyString());
+        assertThat(cumulativeNotices()).isZero();
 
         saveMeal(uuid, 2, chicken, 2080).andExpect(status().isOk());
         awaitHandlers();
@@ -129,7 +120,6 @@ class MealRecordBadgeAwardTest extends RecordBadgeAwardTestSupport {
                 .satisfies(row -> assertThat(row.processed()).isTrue());
         assertThat(publications(ON_MEAL_RECORDED)).hasSize(1);
         assertThat(earnedCodes()).containsExactly(DIET_FIRST, PROTEIN_500);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(PROTEIN_500)), anyString());
+        assertThat(cumulativeNotices(PROTEIN_500)).isEqualTo(1);
     }
 }

@@ -27,6 +27,11 @@ public record MealResponse(
                         example = "1")
                 int clientRevision,
         @Schema(
+                        description = "수정·삭제 때 If-Match로 보내는 행 버전",
+                        requiredMode = Schema.RequiredMode.REQUIRED,
+                        example = "0")
+                long version,
+        @Schema(
                         description = "식사한 시각(한국 시간, +09:00)",
                         requiredMode = Schema.RequiredMode.REQUIRED,
                         example = "2026-10-20T12:30:00+09:00")
@@ -59,6 +64,7 @@ public record MealResponse(
                 meal.id(),
                 meal.clientUuid(),
                 meal.clientRevision(),
+                meal.version(),
                 meal.eatenAt().atZone(SEOUL).toOffsetDateTime(),
                 meal.mealType(),
                 meal.items().stream().map(MealItemResponse::from).toList(),

@@ -38,12 +38,18 @@ tests/                 pytest
   - `openai`: OpenAI Chat Completions. `OPENAI_API_KEY`가 필수다. 모델은 `OPENAI_MODEL`(기본 `gpt-4.1-mini`)이다.
     주간 리포트 프롬프트로 측정한 모델이 `gpt-4.1-mini`라 다른 모델, 특히 추론 모델은 측정한 뒤에 바꾼다.
     `OPENAI_BASE_URL`은 비워 두면 된다. `/v1`을 붙여 넣어도 떼고 쓴다. 사진 호출(`call_claude_vision`)은 아직 지원하지 않는다.
+  - `xai`: xAI Grok Chat Completions(S15P31E101-822). `XAI_API_KEY`가 필수다. 모델은 `XAI_MODEL`(기본 `grok-4.20-0309-non-reasoning`),
+    주소는 `XAI_BASE_URL`(기본 `https://api.x.ai`)이다. 요청은 OpenAI와 같은 형식이며 `model`·`max_completion_tokens`·`messages`만 보낸다
+    (Grok 추론 모델이 거부하는 `stop`·`presence_penalty`·`frequency_penalty`는 보내지 않는다). 사진 호출은 지원하지 않는다.
+    xAI에는 임베딩 모델이 없지만 검색은 로컬 E5라 영향이 없다. 비용 로그는 Grok 단가표로 계산한다.
   - 그 밖의 값은 호출할 때 설정 오류를 낸다. 호출 로그 `claude_call`의 `provider`로 어느 쪽을 불렀는지 본다.
 - 서버에 적용하거나 되돌릴 때(인프라 담당이 서버 `infra/.env`를 고친다):
   - 적용: `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, `CLAUDE_MOCK=false`를 넣고 `sh infra/deploy.sh "$(git rev-parse HEAD)"`로
     다시 배포한다. 배포가 ai 컨테이너를 새 값으로 다시 만들고 ai health까지 기다린다. 손으로 `docker compose up -d`를 하지 않는다
     (블루그린 규칙, 배포 Runbook 5단계). `restart`는 `.env`를 다시 읽지 않는다. 적용 뒤 주간 리포트 코멘트 엔드포인트를 한 번 불러
     200과 문장을 확인한다. 설정이 틀려도 기동과 `/ai/health`는 통과하므로 이 호출로 확인한다.
+  - xAI로 바꿀 때: 서버 `infra/.env`에 `LLM_PROVIDER=xai`, `XAI_API_KEY`, `CLAUDE_MOCK=false`를 넣고 같은 명령으로 배포한다.
+    OpenAI로 되돌리려면 `LLM_PROVIDER=openai`로 바꿔 다시 배포한다. 주간 리포트·루틴 추천·영양 채팅 v2가 함께 바뀐다.
   - 되돌리기: `CLAUDE_MOCK=true`로 두고 같은 명령으로 다시 배포한다. GMS 키가 없는 동안 `LLM_PROVIDER`만 지우면 Claude 설정 오류가 난다.
 - `meal_photo_prompt`는 v1에서 실측으로 다듬은 사진 식사 Vision 프롬프트다. 근거는
   [`ml/evaluation/v1-photo-meal-findings.md`](../ml/evaluation/v1-photo-meal-findings.md).
@@ -98,6 +104,16 @@ cd ai && python -c "import json; from app.main import app; json.dump(app.openapi
 `POST /ai/chat`은 기존 Spring 내부 SSE 계약을 유지한다. v1의 모든 유효 실호출은 질문 E5 임베딩 → 상위 5개 자료 검색 → 외부 스트리밍 생성 1회 → 근거·관측·수식 검증 → claim/done으로 처리한다. 생성은 `claude_service.call_claude`를 통한다. 별도 풀이·초안 재검토·재시도·로컬 생성은 없다. 일반 영양 안내·범위 밖 안내·입력 부족 재질문도 같은 검색과 생성에서 판단한다. 질문별 정규식 분류, BM25 선행 검색, 고정 답변 선택은 서비스에서 제거했다.
 
 기본 `CLAUDE_MOCK=true`에서는 외부 호출과 E5 로딩을 하지 않는다. 실제 영양 채팅은 `CLAUDE_MOCK=false`, `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, 공식 OpenAI 주소가 필요하다. 이 경로는 검증한 `gpt-5.4-2026-03-05`, reasoning none, 출력 650토큰으로 고정한다. `OPENAI_MODEL`은 다른 기능의 설정이며 이 고정 모델을 바꾸지 않는다.
+
+`/ai/chat/v2`의 처리 순서는 `RAG_ORCHESTRATOR`로 고른다(ADR-0036). `legacy`면 기존 코드, `lcel`이면 `app/rag_chat/lc`의
+LangChain LCEL 체인(계획 → 검색 생략 분기 → E5 문서 검색 0.857 → 문맥 → `call_claude` 생성 → 검증·수정 1회)이다. 두 방식은 같은 요청을
+같은 공급자에 보내고 같은 답을 낸다. `lcel`은 단계별 지연·토큰을 `chat_stage_timing` 로그(로거 `ai.personal_chat.stages`) 한 줄로 남긴다(질문 본문은 남기지 않는다).
+그 밖의 값이면 채팅이 RAG_NOT_READY 503이 된다. v1 `/ai/chat`과 RAG 실험 실행기는 이 설정을 읽지 않으며 OpenAI 전용이다.
+
+비우거나 `auto`(기본)면 `RAG_LCEL_RATIO`(0~100, 기본 0) 비율의 요청만 `lcel`로 보낸다(ADR-0037). 분기 키는 `X-Rollout-Key` 헤더, 없으면 `X-Request-Id`의
+해시라 같은 키는 늘 같은 경로다. `legacy`·`lcel`은 비율과 상관없이 모든 요청을 강제한다. `lcel`에서 예상 밖 예외가 나면 그 요청은 legacy가 답한다.
+요청마다 `chat_request_metrics` 로그(로거 `ai.personal_chat.requests`) 한 줄이 경로, 라우트, 지연, 결과, 대체 여부, 0.857 이후 근거 수, 토큰, 공급자·모델을 남긴다.
+`python ai/scripts/rag_chat_metrics.py <로그>`가 경로별로 집계한다. 전환 절차는 [LCEL 비율 전환 Runbook](../docs/operations/runbooks/rag-lcel-rollout.md).
 
 E5는 텍스트를 벡터로 바꾸는 모델이며 답변을 생성하지 않는다. CPU ONNX Runtime과 tokenizers만 사용한다. Torch·Transformers·llama.cpp는 서비스 의존성이 아니다. 오프라인 환경에서 다음과 같이 모델을 변환한 뒤 `MODEL_CACHE_DIR/rag-chat`에 encoder.onnx, tokenizer.json, chunks.json, vectors.npy, manifest.json을 배치한다. 원본은 intfloat/multilingual-e5-small, revision 614241f622f53c4eeff9890bdc4f31cfecc418b3과 검증된 SO/e5 인덱스다. 파일은 Git에 커밋하지 않는다.
 

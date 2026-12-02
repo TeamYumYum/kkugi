@@ -103,6 +103,19 @@ public class RecognitionCandidate {
                 NutritionPer100g.ZERO);
     }
 
+    /** 보관한 멱등 응답에서 후보를 다시 만들 때 쓴다. */
+    public static RecognitionCandidate fromStored(
+            int rank,
+            String modelFoodCode,
+            BigDecimal confidence,
+            Long foodId,
+            String foodName,
+            FoodAmount amount,
+            NutritionPer100g nutritionPer100g) {
+        return new RecognitionCandidate(
+                rank, modelFoodCode, confidence, foodId, foodName, amount, nutritionPer100g);
+    }
+
     /** 같은 값으로 영역 {@code regionNo}에 넣은 후보. 사진 인식 애그리거트만 부른다. */
     RecognitionCandidate placedIn(int regionNo, RegionBox box) {
         RecognitionCandidate placed =

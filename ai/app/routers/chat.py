@@ -107,7 +107,8 @@ class ChatStream(Response):
                 await send(dict(type="http.response.body", body=response.body))
                 writing = False
                 return
-            events = personalized_generation.answer(question) if self.version == "v2" else pipeline.answer(question)
+            events = (personalized_generation.answer(question, rollout_key, key_source) if self.version == "v2"
+                      else pipeline.answer(question))
             async with aclosing(events) as stream:
                 async for event, data in stream:
                     body = frame(event,dict(messageId=mid,**data))
@@ -150,6 +151,15 @@ class ChatStream(Response):
                     raise ValueError()
             except ValueError:
                 raise ChatFailure('INVALID_INPUT') from None
+            rollout_key, key_source = mid, 'request_id'
+            if self.version == "v2":
+                # Optional stable key (e.g. a hashed member id) for the lcel rollout split (S15P31E101-823).
+                # Without it the request id is the key. The value is opaque and never logged.
+                keys = req.headers.getlist('x-rollout-key')
+                if len(keys) > 1 or (keys and not re.fullmatch(r'[A-Za-z0-9._:-]{1,128}', keys[0])):
+                    raise ChatFailure('INVALID_INPUT')
+                if keys:
+                    rollout_key, key_source = keys[0], 'header'
             deadline = started + int(budget)/1000
             async with asyncio.timeout_at(deadline):
                 body = bytearray()

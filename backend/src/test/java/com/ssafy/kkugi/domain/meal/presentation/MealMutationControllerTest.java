@@ -88,6 +88,7 @@ class MealMutationControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(meal.getId()))
                 .andExpect(jsonPath("$.data.clientUuid").value(meal.getClientUuid()))
+                .andExpect(jsonPath("$.data.version").value(1))
                 .andExpect(jsonPath("$.data.eatenAt").value(eatenAt))
                 .andExpect(jsonPath("$.data.mealType").value("SNACK"))
                 .andExpect(jsonPath("$.data.items.length()").value(2))
@@ -297,12 +298,16 @@ class MealMutationControllerTest {
         mockMvc.perform(
                         authorized(
                                 patch("/api/v1/meals/abc")
+                                        .header(HttpHeaders.IF_MATCH, "0")
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(body(offset(now), "LUNCH", "\"김밥\"")),
                                 MEMBER_A))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
-        mockMvc.perform(authorized(delete("/api/v1/meals/abc"), MEMBER_A))
+        mockMvc.perform(
+                        authorized(
+                                delete("/api/v1/meals/abc").header(HttpHeaders.IF_MATCH, "0"),
+                                MEMBER_A))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
@@ -521,13 +526,22 @@ class MealMutationControllerTest {
     private MockHttpServletRequestBuilder patchMeal(long mealId, long memberId, String body) {
         return authorized(
                 patch("/api/v1/meals/" + mealId)
+                        .header(HttpHeaders.IF_MATCH, Long.toString(currentVersion(mealId)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body),
                 memberId);
     }
 
     private MockHttpServletRequestBuilder deleteMeal(long mealId, long memberId) {
-        return authorized(delete("/api/v1/meals/" + mealId), memberId);
+        return authorized(
+                delete("/api/v1/meals/" + mealId)
+                        .header(HttpHeaders.IF_MATCH, Long.toString(currentVersion(mealId))),
+                memberId);
+    }
+
+    private long currentVersion(long mealId) {
+        Meal meal = entityManager.find(Meal.class, mealId);
+        return meal == null || meal.getVersion() == null ? 0L : meal.getVersion();
     }
 
     private MockHttpServletRequestBuilder authorized(

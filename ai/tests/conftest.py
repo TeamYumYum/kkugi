@@ -14,9 +14,21 @@ def isolated_env(monkeypatch, tmp_path):
         "OPENAI_API_KEY",
         "OPENAI_BASE_URL",
         "OPENAI_MODEL",
+        "XAI_API_KEY",
+        "XAI_BASE_URL",
+        "XAI_MODEL",
+        "RAG_ORCHESTRATOR",
+        "RAG_LCEL_RATIO",
         "S5_LOCAL_MODEL_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
+    # 같은 테스트를 LCEL 경로로 다시 돌릴 때만 명시적으로 켠다(S15P31E101-822).
+    import os
+    if os.environ.get("KKUGI_TEST_RAG_ORCHESTRATOR"):
+        monkeypatch.setenv("RAG_ORCHESTRATOR", os.environ["KKUGI_TEST_RAG_ORCHESTRATOR"])
+    # 비율 분기(auto)로 같은 테스트를 다시 돌릴 때만 켠다(S15P31E101-823).
+    if os.environ.get("KKUGI_TEST_RAG_LCEL_RATIO"):
+        monkeypatch.setenv("RAG_LCEL_RATIO", os.environ["KKUGI_TEST_RAG_LCEL_RATIO"])
     monkeypatch.setenv("CLAUDE_MOCK", "true")
     monkeypatch.setenv("MODEL_CACHE_DIR", str(tmp_path / "model-cache"))
     yield

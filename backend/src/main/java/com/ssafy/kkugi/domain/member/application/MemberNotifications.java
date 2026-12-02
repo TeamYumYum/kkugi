@@ -1,9 +1,13 @@
 package com.ssafy.kkugi.domain.member.application;
 
+import com.ssafy.kkugi.domain.member.model.MemberNotificationRepository;
+import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 보낸 알림을 알림함에 남기는 공개 서비스(REQ-MEMBER-12, 모델 문서 2.2 받은 알림, S15P31E101-603 D2). {@code
@@ -20,6 +24,7 @@ public class MemberNotifications {
     static final String TEST_KEY = "TEST";
 
     private final MemberNotificationWriter writer;
+    private final MemberNotificationRepository notifications;
 
     /**
      * 알림 한 건을 남긴다. 같은 키가 있으면 내용과 보낸 시각을 덮어쓰고 안 읽음으로 돌린다. 회원이 없거나 탈퇴했으면 남기지 않는다.
@@ -36,6 +41,15 @@ public class MemberNotifications {
         } catch (DataIntegrityViolationException e) {
             writer.upsert(memberId, key, title, body, data);
         }
+    }
+
+    /** 주어진 키 가운데 이 회원의 알림함에 이미 있는 키를 돌려준다. Growth 보상 대사(S15P31E101-804)가 뱃지마다 알림이 남았는지 확인할 때 쓴다. */
+    @Transactional(readOnly = true)
+    public Set<String> existingKeys(Long memberId, Collection<String> keys) {
+        if (keys.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(notifications.findKeysIn(memberId, keys));
     }
 
     /** 최초 알림을 남긴다. 재전달된 알림은 내용과 시각, 읽음 상태를 그대로 둔다. */

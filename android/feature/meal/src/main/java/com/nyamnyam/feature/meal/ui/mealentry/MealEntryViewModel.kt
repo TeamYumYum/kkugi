@@ -364,5 +364,7 @@ private fun ApiException.toSaveMessage(): String =
         ApiException.NETWORK -> "인터넷 연결을 확인한 뒤 다시 시도해 주세요."
         "MEAL_EATEN_AT_OUT_OF_RANGE", "MEAL_PAST_DAY_LOCKED" -> "식사 시각을 오늘의 현재 시각 이전으로 다시 정해 주세요."
         "MEAL_CLIENT_UUID_CONFLICT", "MEAL_CLIENT_REVISION_CONFLICT" -> "저장 요청이 충돌했어요. 화면을 다시 열어 주세요."
+        // 다른 기기에서 이 식사를 지웠다. 같은 clientUuid로는 다시 살리지 않으므로(meal.md 7장) 새로 기록하게 한다
+        "MEAL_ALREADY_DELETED" -> "다른 기기에서 지운 식사라 저장하지 않았어요. 화면을 다시 열어 새로 기록해 주세요."
         else -> "식사를 저장하지 못했어요. 입력을 확인하고 다시 시도해 주세요."
     }

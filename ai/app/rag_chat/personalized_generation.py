@@ -4,16 +4,19 @@ import logging
 import re
 from decimal import Decimal, ROUND_FLOOR
 from typing import Annotated, Literal
+from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.server_config import load_settings
 from app.services import claude_service
 from app.services.rag_output import _object
 from .direct.label_proof import label_result
 from .direct.response import guidance
 from .direct.source_proof import prove
 from .direct.verification import MEASURE, UNIT, calculate, render
+from . import request_metrics, rollout
 from .errors import ChatFailure
 from .inference import run_inference
 from .personalized_numeric import validate_meaning
@@ -273,6 +276,8 @@ async def _generate(prompt, system):
         raise ChatFailure("CHAT_TIMEOUT") from None
     except (httpx.HTTPError, RuntimeError, ValueError, KeyError, TypeError, IndexError, AttributeError):
         raise ChatFailure("GENERATION_FAILED") from None
+    finally:
+        request_metrics.note_llm(metadata)
     if len(metadata) != 1 or metadata[0].stop_reason not in {"stop", "end_turn"}:
         raise ChatFailure("GENERATION_FAILED")
     return raw
@@ -303,36 +308,107 @@ def _log_rejection(error, attempt):
                                 repairable=isinstance(error, Mismatch))))
 
 
-async def answer(request):
-    summary = _summary(request)
-    if claude_service.is_mock():
-        status, text, citations = "insufficient_evidence", "모의 실행에서는 실제 꾸기 답변을 생성하지 않아요.", []
-    else:
-        previous = request.previousQuestion
-        # Reports already provide their provenance; a pure account lookup has
-        # no external source to cite. Advice may still use retrieved documents.
-        asks_for_advice = re.search(r"추천|선택|조합|메뉴|어떻게|뭘|뭐|방법|해석|평가", request.question)
-        record_lookup = request.route.diet or request.route.workout
-        query = request.question
-        if previous and re.match(r"^\s*(?:그럼|그중|그거|그건|거기에|대신)", query):
-            query = f"{previous} {query}"
-        hits = [] if record_lookup and not asks_for_advice else await run_inference(retrieve_evidence, query)
-        context = dict(question=request.question, previousQuestion=previous,
-                       route=request.route.model_dump(), summary=summary,
-                       sources=[dict(id=h["id"], title=h["title"], text=h["text"]) for h in hits])
-        raw = await _generate(json.dumps(context, ensure_ascii=False), SYSTEM)
+_ADVICE = re.compile(r"추천|선택|조합|메뉴|어떻게|뭘|뭐|방법|해석|평가")
+_FOLLOW_UP = re.compile(r"^\s*(?:그럼|그중|그거|그건|거기에|대신)")
+
+
+def _retrieval_plan(request):
+    """(skip retrieval, retrieval query). Shared by the legacy function and the LCEL chain."""
+    previous = request.previousQuestion
+    # Reports already provide their provenance; a pure account lookup has
+    # no external source to cite. Advice may still use retrieved documents.
+    asks_for_advice = _ADVICE.search(request.question)
+    record_lookup = request.route.diet or request.route.workout
+    query = request.question
+    if previous and _FOLLOW_UP.match(query):
+        query = f"{previous} {query}"
+    skip = bool(record_lookup and not asks_for_advice)
+    request_metrics.note_plan(skip)
+    return skip, query
+
+
+def _context(request, summary, hits):
+    request_metrics.note_evidence(hits)
+    return dict(question=request.question, previousQuestion=request.previousQuestion,
+                route=request.route.model_dump(), summary=summary,
+                sources=[dict(id=h["id"], title=h["title"], text=h["text"]) for h in hits])
+
+
+def _repair_context(context, raw, mismatch):
+    # One repair only: the same evidence, the first draft, and what failed. The repaired draft must pass
+    # the same validation (S15P31E101-768).
+    request_metrics.note_repair()
+    problem = dict(issue=_REPAIRABLE[str(mismatch)], values=mismatch.values)
+    return dict(context, draft=json.loads(raw, object_pairs_hook=_object), problem=problem)
+
+
+async def _legacy(request, summary):
+    skip, query = _retrieval_plan(request)
+    hits = [] if skip else await run_inference(retrieve_evidence, query)
+    context = _context(request, summary, hits)
+    raw = await _generate(json.dumps(context, ensure_ascii=False), SYSTEM)
+    try:
+        return _checked(raw, request, summary, hits, attempt=1)
+    except Mismatch as mismatch:
+        repair = _repair_context(context, raw, mismatch)
+        raw = await _generate(json.dumps(repair, ensure_ascii=False), REPAIR_SYSTEM)
         try:
-            status, text, citations = _checked(raw, request, summary, hits, attempt=1)
-        except Mismatch as mismatch:
-            # One repair only: the same evidence, the first draft, and what failed. The repaired draft must pass
-            # the same validation (S15P31E101-768).
-            problem = dict(issue=_REPAIRABLE[str(mismatch)], values=mismatch.values)
-            repair = dict(context, draft=json.loads(raw, object_pairs_hook=_object), problem=problem)
-            raw = await _generate(json.dumps(repair, ensure_ascii=False), REPAIR_SYSTEM)
-            try:
-                status, text, citations = _checked(raw, request, summary, hits, attempt=2)
-            except Mismatch:
-                raise ChatFailure("ANSWER_VALIDATION_FAILED") from None
+            return _checked(raw, request, summary, hits, attempt=2)
+        except Mismatch:
+            raise ChatFailure("ANSWER_VALIDATION_FAILED") from None
+
+
+def _decision(rollout_key):
+    settings = load_settings()
+    try:
+        return rollout.decide(settings.rag_orchestrator, settings.rag_lcel_ratio, rollout_key)
+    except rollout.RolloutConfigError as error:
+        # An unknown value must not silently pick a path (same rule as LLM_PROVIDER). Names the variable only.
+        logger.warning(json.dumps(dict(event="chat_orchestrator_invalid", setting=str(error))))
+        raise ChatFailure("RAG_NOT_READY") from None
+
+
+async def _orchestrate(decision, request, summary):
+    """An lcel ChatFailure is the same code legacy returns for the same draft (S15P31E101-822 equivalence) and
+    a TimeoutError is the request deadline, so both propagate. Any other lcel exception is an orchestration
+    defect: that request is answered by legacy instead and the error type is recorded (S15P31E101-823).
+    """
+    if decision.path == "lcel":
+        try:
+            from .lc.chain import run_personal_chain
+            return await run_personal_chain(request, summary)
+        except (ChatFailure, TimeoutError):
+            raise
+        except Exception as error:
+            logger.warning(json.dumps(dict(event="chat_lcel_fallback", error=type(error).__name__)))
+            request_metrics.note_fallback(error)
+    return await _legacy(request, summary)
+
+
+async def _respond(request, rollout_key, key_source):
+    """(status, text, citations) and exactly one chat_request_metrics line, whatever happens."""
+    metrics, token = request_metrics.begin(request, key_source)
+    try:
+        summary = _summary(request)
+        if claude_service.is_mock():
+            metrics.mocked()
+            result = "insufficient_evidence", "모의 실행에서는 실제 꾸기 답변을 생성하지 않아요.", []
+        else:
+            decision = _decision(rollout_key)
+            metrics.decided(decision)
+            result = await _orchestrate(decision, request, summary)
+        metrics.status = result[0]
+        return result
+    except BaseException as error:  # CancelledError too: a disconnect or deadline still ends one request
+        metrics.failed(error)
+        raise
+    finally:
+        request_metrics.end(metrics, token)
+
+
+async def answer(request, rollout_key=None, key_source="request_id"):
+    """rollout_key: X-Rollout-Key (key_source="header") or X-Request-Id; a random draw when absent."""
+    status, text, citations = await _respond(request, rollout_key or uuid4().hex, key_source)
     if status == "answered":
         yield "answer", dict(seq=1, text=text, citations=citations)
     yield "done", dict(status=status, claimCount=int(status == "answered"),

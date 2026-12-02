@@ -357,7 +357,9 @@ class LlmRoutineRecommender:
 
 
 def _model_name(settings: Settings) -> str:
-    """응답에 적을 실제 모델. OpenAI 공급자는 `OPENAI_MODEL`로 호출한다(claude_service._post_openai)."""
+    """응답에 적을 실제 모델. OpenAI·xAI 공급자는 `OPENAI_MODEL`·`XAI_MODEL`로 호출한다(claude_service._post_openai)."""
+    if settings.llm_provider == "xai":
+        return settings.xai_model
     return settings.openai_model if settings.llm_provider == "openai" else settings.claude_model
 
 

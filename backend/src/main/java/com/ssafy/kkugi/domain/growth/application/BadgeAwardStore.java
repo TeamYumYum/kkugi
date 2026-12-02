@@ -2,7 +2,9 @@ package com.ssafy.kkugi.domain.growth.application;
 
 import com.ssafy.kkugi.domain.growth.model.Badge;
 import com.ssafy.kkugi.domain.growth.model.BadgeRepository;
+import com.ssafy.kkugi.domain.growth.model.MemberBadge;
 import com.ssafy.kkugi.domain.growth.model.MemberBadgeRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,14 @@ public class BadgeAwardStore {
     @Transactional(readOnly = true)
     public List<Badge> pendingInCategory(Long memberId, String category) {
         return badges.findUnawardedFirstRecordsByCategory(memberId, category);
+    }
+
+    /** {@code [from, to)}에 획득한 이 회원의 뱃지. 정의를 함께 읽는다. 보상 대사(S15P31E101-804)가 알림 누락을 찾을 때 쓴다. */
+    @Transactional(readOnly = true)
+    public List<MemberBadge> earnedBetween(Long memberId, LocalDateTime from, LocalDateTime to) {
+        return earned.findEarnedSince(memberId, from).stream()
+                .filter(badge -> badge.getEarnedAt().isBefore(to))
+                .toList();
     }
 
     /** 실패한 트랜잭션의 조회 결과 대신 새로 커밋된 획득 사실을 확인해야 한다. */

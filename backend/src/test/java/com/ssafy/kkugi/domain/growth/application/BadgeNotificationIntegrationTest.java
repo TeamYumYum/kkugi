@@ -16,6 +16,7 @@ import com.ssafy.kkugi.domain.member.model.MemberRepository;
 import com.ssafy.kkugi.domain.member.model.MemberWeightKg;
 import com.ssafy.kkugi.domain.member.model.Nickname;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.event.CumulativeBadgePublications;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import com.ssafy.kkugi.global.event.FirstRecordBadgePublications;
 import java.math.BigDecimal;
@@ -84,6 +85,7 @@ class BadgeNotificationIntegrationTest {
             return;
         }
         FirstRecordBadgePublications.deleteFor(jdbc, memberId);
+        CumulativeBadgePublications.deleteFor(jdbc, memberId);
         jdbc.update("delete from member_notification where member_id = ?", memberId);
         jdbc.update("delete from member_badge where member_id = ?", memberId);
         jdbc.update("delete from growth_member_lock where member_id = ?", memberId);
@@ -148,6 +150,8 @@ class BadgeNotificationIntegrationTest {
         try {
             assertThat(recorder.award(memberId, badge, NOW)).isTrue();
 
+            // S15P31E101-804. 알림함 저장은 지급과 함께 커밋한 발행 기록을 이벤트 실행기가 처리하며 남긴다
+            EventExecutorIdle.waitFor(eventExecutor);
             assertThat(inbox())
                     .containsExactly("BADGE:" + badge.getId() + "|BADGE|새 뱃지를 받았어요|기린 한 마리");
         } finally {

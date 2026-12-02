@@ -142,8 +142,13 @@ data class MealEditSnapshot(
     )
 }
 
-/** 불러온 식사의 시각. 시각 입력을 바꾸지 않았으면 초 단위까지 원래 값을 다시 보낸다 */
+/**
+ * 불러온 식사의 시각과 버전. 시각 입력을 바꾸지 않았으면 초 단위까지 원래 값을 다시 보낸다.
+ *
+ * @property version 불러온 식사의 행 버전. 저장할 때 `If-Match`로 보낸다
+ */
 internal data class LoadedMeal(
     val mealId: Long,
     val eatenAt: LocalDateTime,
+    val version: Long,
 )

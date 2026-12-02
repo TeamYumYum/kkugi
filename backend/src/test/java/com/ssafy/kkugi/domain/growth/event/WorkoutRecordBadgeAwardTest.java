@@ -1,10 +1,6 @@
 package com.ssafy.kkugi.domain.growth.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -79,8 +75,7 @@ class WorkoutRecordBadgeAwardTest extends RecordBadgeAwardTestSupport {
                         });
         // 저장 컨트롤러의 지급을 막아 두었으므로 두 뱃지 모두 핸들러가 준 것이다
         assertThat(earnedCodes()).containsExactly(WORKOUT_FIRST, VOLUME_1000);
-        verify(badgeNotifier, times(1))
-                .notifyAwarded(eq(MEMBER), eq(badgeId(VOLUME_1000)), anyString());
+        assertThat(cumulativeNotices(VOLUME_1000)).isEqualTo(1);
     }
 
     private long exercise() {
