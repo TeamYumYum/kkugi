@@ -19,12 +19,13 @@
 저장소 루트에서 실행한다. 전제 조건은 Node 22와 `npm --prefix web ci`이다.
 
 - 작업 중 빠른 확인: `npm --prefix web run test:run`과 `npm --prefix web run lint`를 실행한다.
-- 작업 완료 전 필수(`harness.json`의 `verify`): 아래 네 명령을 모두 실행한다.
+- 작업 완료 전 필수(`harness.json`의 `verify`): 아래 다섯 명령을 모두 실행한다.
+  - `npm --prefix web run check:api`: 웹 생성 타입이 `contracts/openapi.json`과 같은지 본다. 실패하면 `npm --prefix web run gen:api`로 다시 생성한다.
   - `npm --prefix web run lint`
   - `npm --prefix web run format:check`
   - `npm --prefix web run test:run`
   - `npm --prefix web run build`
-- CI 전용: 없다. MR 파이프라인이 `web/` 변경에 위 네 명령을 돌린다(`.gitlab-ci.yml`). 로컬에서도 모두 실행한다.
+- CI 전용: 없다. MR 파이프라인이 `web/`·`contracts/openapi.json` 변경에 위 다섯 명령을 돌린다(`.gitlab-ci.yml`). 로컬에서도 모두 실행한다.
 
 형식은 완료 검증 전에 `npm --prefix web run format`으로 맞춘다.
 

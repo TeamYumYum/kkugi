@@ -20,6 +20,7 @@ npm run dev
 
 ```bash
 npm --prefix web ci
+npm --prefix web run check:api
 npm --prefix web run lint
 npm --prefix web run format:check
 npm --prefix web run test:run
