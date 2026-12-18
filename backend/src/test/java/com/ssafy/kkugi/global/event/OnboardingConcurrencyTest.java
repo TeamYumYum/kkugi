@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 // 플랜 S15P31E101-156 T1. 커밋 뒤 핸들러가 요청의 연결을 쥔 채 두 번째 연결을 기다리면, 연결 풀(기본 10개)보다 많은 동시 온보딩에서 핸들러가 연결을
 // 얻지 못하고 실패한다. 실제 온보딩 유스케이스를 동시에 불러 세 핸들러의 결과(성장 기록, 코칭 계획, 첫 체중 기록)가 모두 남는지 본다.
@@ -40,12 +41,14 @@ class OnboardingConcurrencyTest {
     @Autowired private MemberRegistrar memberRegistrar;
     @Autowired private MemberOnboardingService memberOnboardingService;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ThreadPoolTaskExecutor eventExecutor;
 
     private final List<Long> memberIds = new ArrayList<>();
 
     @AfterEach
     void removeRows() {
         for (Long memberId : memberIds) {
+            GrowthStartPublications.deleteAfterIdle(jdbc, eventExecutor, memberId);
             jdbc.update("delete from weight_record where member_id = ?", memberId);
             jdbc.update("delete from program where member_id = ?", memberId);
             jdbc.update("delete from growth_record where member_id = ?", memberId);

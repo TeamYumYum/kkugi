@@ -20,6 +20,7 @@ import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -100,6 +101,7 @@ class CoachingPlanRecalcTest {
 
     @AfterEach
     void removeCoachingData() {
+        GrowthStartPublications.deleteAfterIdle(jdbcTemplate, eventExecutor, memberId);
         eraser.erase(memberId);
     }
 
