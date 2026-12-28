@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.growth.application;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -11,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
+import org.springframework.scheduling.annotation.Scheduled;
 
 class RecordRewardReconcileSchedulerTest {
 
@@ -20,6 +22,17 @@ class RecordRewardReconcileSchedulerTest {
                     reconciler,
                     new GrowthAwardTime(
                             Clock.fixed(Instant.parse("2026-12-28T03:17:00Z"), ZoneOffset.UTC)));
+
+    @Test
+    void 매시_17분_한국_시간에_돈다() throws Exception {
+        Scheduled scheduled =
+                RecordRewardReconcileScheduler.class
+                        .getMethod("hourly")
+                        .getAnnotation(Scheduled.class);
+
+        assertThat(scheduled.cron()).isEqualTo("0 17 * * * *");
+        assertThat(scheduled.zone()).isEqualTo("Asia/Seoul");
+    }
 
     @Test
     void 한_시간_전까지의_두_시간을_대사한다() {
