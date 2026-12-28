@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-// ADR-0036 T5. Kafka를 끈 서버의 전달 경로다. 켰을 때 토픽 앞으로 쓴 줄이 남아 있어도 처리할 수 있어야 되돌릴 수 있다.
+// ADR-0039 T5. Kafka를 끈 서버의 전달 경로다. 켰을 때 토픽 앞으로 쓴 줄이 남아 있어도 처리할 수 있어야 되돌릴 수 있다.
 @SpringBootTest
 class EventRouteFallbackTest {
 

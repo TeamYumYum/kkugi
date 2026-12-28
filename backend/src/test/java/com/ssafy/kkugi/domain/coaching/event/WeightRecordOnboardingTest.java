@@ -113,7 +113,7 @@ class WeightRecordOnboardingTest {
         assertThat(startWeightService.recordStartWeight(memberId, today)).isFalse();
     }
 
-    // ADR-0036 T3. 다음 날 다시 전달되어도 시작 체중은 온보딩한 날의 한 건이다
+    // ADR-0039 T3. 다음 날 다시 전달되어도 시작 체중은 온보딩한 날의 한 건이다
     @Test
     void redeliveryOnLaterDayKeepsOnboardingDateRecord() {
         jdbcTemplate.update("delete from weight_record where member_id = ?", memberId);

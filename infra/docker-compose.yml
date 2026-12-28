@@ -41,7 +41,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # 내구 이벤트 전달용 브로커(ADR-0036). 평소 `up`에는 뜨지 않는다. KAFKA_EVENT_ENABLED=true로 쓸 때만 `--profile kafka`로 띄운다.
+  # 내구 이벤트 전달용 브로커(ADR-0039). 평소 `up`에는 뜨지 않는다. KAFKA_EVENT_ENABLED=true로 쓸 때만 `--profile kafka`로 띄운다.
   # 브로커 한 대라 복제본이 없다. 디스크를 잃으면 토픽의 이벤트를 잃으므로 발행 기록(event_publication)으로 되살린다(이벤트 전달 Runbook).
   kafka:
     image: apache/kafka:4.1.1
@@ -118,7 +118,7 @@ services:
       REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-      # 내구 이벤트의 Kafka 전달(ADR-0036). 켜려면 `--profile kafka`로 브로커를 함께 띄운다
+      # 내구 이벤트의 Kafka 전달(ADR-0039). 켜려면 `--profile kafka`로 브로커를 함께 띄운다
       KAFKA_EVENT_ENABLED: ${KAFKA_EVENT_ENABLED:-false}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       SERVER_PORT: "8080"

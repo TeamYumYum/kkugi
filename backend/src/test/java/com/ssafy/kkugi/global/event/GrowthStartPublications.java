@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 온보딩을 커밋하는 테스트가 남긴 발행 기록을 찾고 지운다(S15P31E101-816, ADR-0036). */
+/** 온보딩을 커밋하는 테스트가 남긴 발행 기록을 찾고 지운다(S15P31E101-816, ADR-0039). */
 public final class GrowthStartPublications {
 
     public static final String HANDLER = "growth.start-on-member-onboarded";

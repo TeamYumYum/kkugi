@@ -7,7 +7,7 @@ import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.List;
 
-/** 이벤트 하나가 지나는 토픽과, 그 토픽을 읽는 핸들러다(ADR-0036). */
+/** 이벤트 하나가 지나는 토픽과, 그 토픽을 읽는 핸들러다(ADR-0039). */
 record EventRoute(String topic, Class<?> eventType, Method keyAccessor, List<Handler> handlers) {
 
     private static final String ID_PREFIX = "kafka.";

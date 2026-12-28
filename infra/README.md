@@ -12,7 +12,7 @@
 | `mlflow` | `ghcr.io/mlflow/mlflow:v3.16.1` | 실험 추적·모델 레지스트리(SQLite + 아티팩트 볼륨, ADR-11) | `127.0.0.1:5000` |
 | `mysql` | `mysql:8.4` | 업무 DB(쓰기는 Spring만) | `127.0.0.1:3306` |
 | `redis` | `redis:7.4-alpine` | JWT·캐시 | `127.0.0.1:6379` |
-| `kafka` | `apache/kafka:4.1.1` | 온보딩 이벤트 전달. `--profile kafka`일 때만 뜬다([ADR-0036](../docs/adr/0036-onboarding-events-over-kafka.md)) | `127.0.0.1:19092` |
+| `kafka` | `apache/kafka:4.1.1` | 온보딩 이벤트 전달. `--profile kafka`일 때만 뜬다([ADR-0039](../docs/adr/0039-onboarding-events-over-kafka.md)) | `127.0.0.1:19092` |
 
 - FastAPI와 MLflow는 nginx로 공개하지 않는다. 관리자 웹의 모델 버전 조회는 Spring이 MLflow REST를 프록시한다(ADR-11).
 - `ai`는 MLflow가 없거나 등록 모델이 없어도 기동한다(로컬 캐시 볼륨 `ai-model-cache`로 폴백).

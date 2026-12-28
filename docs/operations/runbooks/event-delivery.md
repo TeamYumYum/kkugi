@@ -5,7 +5,7 @@
 | 상태 | 로컬 검증. 운영에는 아직 켜지 않았다 |
 | 적용 상황 | Kafka 전달을 켜거나 끌 때, 브로커가 멈췄을 때, 토픽의 이벤트를 잃었을 때, 처리하지 못한 이벤트가 쌓일 때 |
 | 원칙 | 이벤트의 원본은 DB의 발행 기록(`event_publication`)이다. 토픽은 잃어도 발행 기록에서 7일 치를 다시 보낼 수 있다 |
-| 관련 | [ADR-0036](../../adr/0036-onboarding-events-over-kafka.md), [ADR-0035](../../adr/0035-durable-domain-event-publication.md), [실험 보고서](../experiments/onboarding-burst-kafka/README.md) |
+| 관련 | [ADR-0039](../../adr/0039-onboarding-events-over-kafka.md), [ADR-0035](../../adr/0035-durable-domain-event-publication.md), [실험 보고서](../experiments/onboarding-burst-kafka/README.md) |
 
 ## 권한
 

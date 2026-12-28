@@ -79,7 +79,7 @@ public class DurableEventPublisher {
         context.publishEvent(event);
     }
 
-    /** 토픽 앞으로 한 줄만 쓴다. 커밋한 뒤에는 보내는 스레드를 깨우기만 하고 브로커를 기다리지 않는다(ADR-0036). */
+    /** 토픽 앞으로 한 줄만 쓴다. 커밋한 뒤에는 보내는 스레드를 깨우기만 하고 브로커를 기다리지 않는다(ADR-0039). */
     private void recordForTopic(Object event, EventRoute route, KafkaOutboxPublisher topics) {
         repository.save(
                 EventPublication.forTopic(

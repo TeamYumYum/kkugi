@@ -111,7 +111,7 @@ public class EventPublication {
         return new EventPublication(eventType, handlerId, payload, now);
     }
 
-    /** 토픽 앞으로 쓰는 기록. {@link KafkaOutboxPublisher}가 커밋 직후 바로 집을 수 있게 차례를 미루지 않는다(ADR-0036). */
+    /** 토픽 앞으로 쓰는 기록. {@link KafkaOutboxPublisher}가 커밋 직후 바로 집을 수 있게 차례를 미루지 않는다(ADR-0039). */
     static EventPublication forTopic(
             String eventType, String routeId, String payload, LocalDateTime now) {
         EventPublication publication = new EventPublication(eventType, routeId, payload, now);

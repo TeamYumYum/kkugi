@@ -75,7 +75,7 @@ kkugi:
     model-name: ${VISION_MODEL_NAME:nyamnyam-vision}
   event:
     kafka:
-      # 켜면 @EventTopic 이벤트를 Kafka 토픽으로 전달한다(ADR-0036). 끄면 발행 기록과 릴레이만으로 전달한다
+      # 켜면 @EventTopic 이벤트를 Kafka 토픽으로 전달한다(ADR-0039). 끄면 발행 기록과 릴레이만으로 전달한다
       enabled: ${KAFKA_EVENT_ENABLED:false}
       bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   coaching:

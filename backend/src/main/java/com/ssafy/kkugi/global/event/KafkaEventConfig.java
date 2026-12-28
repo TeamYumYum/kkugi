@@ -24,7 +24,7 @@ import org.springframework.kafka.core.MicrometerProducerListener;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * 내구 이벤트를 Kafka로 전달하는 설정이다(ADR-0036). {@code kkugi.event.kafka.enabled}가 true인 서버에서만 켜진다. 브로커가 꺼져
+ * 내구 이벤트를 Kafka로 전달하는 설정이다(ADR-0039). {@code kkugi.event.kafka.enabled}가 true인 서버에서만 켜진다. 브로커가 꺼져
  * 있어도 서버는 뜬다. 토픽은 처음 보낼 때와 전송이 실패한 뒤에 확인하고 없으면 만든다.
  */
 @Configuration

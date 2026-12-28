@@ -21,7 +21,7 @@
 
 판단과 선택한 절차를 팀 채널에 먼저 적는다. 데모 중이면 발표자는 사전 녹화 영상으로 계속한다(데모 Runbook). 이때 롤백은 운영자만 한다.
 
-내구 이벤트 핸들러 주의(S15P31E101-814·815·816, ADR-0036): 새 핸들러를 더한 배포를 되돌린 상태가 약 36분을 넘으면, 옛 릴레이가 그 핸들러의 남은 발행 기록의 시도 횟수를 다 쓸 수 있다. 그 기록은 다시 배포해도 자동으로 전달되지 않는다. 다시 배포한 뒤 [ADR-0035](../../adr/0035-durable-domain-event-publication.md)의 SQL로 멈춘 기록을 찾아 되살린다. 여러 줄이면 `id` 조건 대신 `handler_id IN ('growth.streak-on-daily-goal-judged', 'growth.streak-on-weekly-workout-goal-judged', 'growth.start-on-member-onboarded', 'coaching.create-plan-on-member-onboarded', 'coaching.record-start-weight-on-member-onboarded', 'coaching.judge-week-on-workout-completed', 'kafka.kkugi.member-onboarded')` 조건을 쓰고, 나머지 조건은 그대로 둔다. 되돌린 배포가 더한 핸들러만 남긴다. Kafka를 켠 채 ADR-0036 이전 코드로 되돌리면 토픽에 남은 이벤트를 읽는 소비자가 없다. 되돌리기 전에 [이벤트 전달 Runbook](./event-delivery.md)의 "끄기"를 먼저 한다.
+내구 이벤트 핸들러 주의(S15P31E101-814·815·816, ADR-0039): 새 핸들러를 더한 배포를 되돌린 상태가 약 36분을 넘으면, 옛 릴레이가 그 핸들러의 남은 발행 기록의 시도 횟수를 다 쓸 수 있다. 그 기록은 다시 배포해도 자동으로 전달되지 않는다. 다시 배포한 뒤 [ADR-0035](../../adr/0035-durable-domain-event-publication.md)의 SQL로 멈춘 기록을 찾아 되살린다. 여러 줄이면 `id` 조건 대신 `handler_id IN ('growth.streak-on-daily-goal-judged', 'growth.streak-on-weekly-workout-goal-judged', 'growth.start-on-member-onboarded', 'coaching.create-plan-on-member-onboarded', 'coaching.record-start-weight-on-member-onboarded', 'coaching.judge-week-on-workout-completed', 'kafka.kkugi.member-onboarded')` 조건을 쓰고, 나머지 조건은 그대로 둔다. 되돌린 배포가 더한 핸들러만 남긴다. Kafka를 켠 채 ADR-0039 이전 코드로 되돌리면 토픽에 남은 이벤트를 읽는 소비자가 없다. 되돌리기 전에 [이벤트 전달 Runbook](./event-delivery.md)의 "끄기"를 먼저 한다.
 
 ## 권한
 

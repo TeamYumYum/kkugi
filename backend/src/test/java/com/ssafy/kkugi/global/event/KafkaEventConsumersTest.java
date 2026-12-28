@@ -16,7 +16,7 @@ import org.apache.kafka.common.KafkaException;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.ConsumerFactory;
 
-/** ADR-0036 T17. 브로커의 이름을 찾지 못하면 소비자를 만드는 순간 예외가 난다. 그래도 서버는 떠야 하고, 브로커가 돌아오면 소비를 시작해야 한다. */
+/** ADR-0039 T17. 브로커의 이름을 찾지 못하면 소비자를 만드는 순간 예외가 난다. 그래도 서버는 떠야 하고, 브로커가 돌아오면 소비를 시작해야 한다. */
 class KafkaEventConsumersTest {
 
     record Event(long id) {}

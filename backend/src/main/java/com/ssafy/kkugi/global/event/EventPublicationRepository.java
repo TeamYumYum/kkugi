@@ -29,7 +29,7 @@ interface EventPublicationRepository extends JpaRepository<EventPublication, Lon
                     + " order by p.nextAttemptAt, p.id")
     List<EventPublication> findDue(@Param("now") LocalDateTime now, Pageable page);
 
-    /** {@link #findDue}에서 다른 장치가 보내는 줄을 뺀다(ADR-0036). {@code excluded}는 비어 있으면 안 된다. */
+    /** {@link #findDue}에서 다른 장치가 보내는 줄을 뺀다(ADR-0039). {@code excluded}는 비어 있으면 안 된다. */
     @Query(
             "select p from EventPublication p"
                     + " where p.processedAt is null and p.nextAttemptAt <= :now"
@@ -41,7 +41,7 @@ interface EventPublicationRepository extends JpaRepository<EventPublication, Lon
             Pageable page);
 
     /**
-     * 토픽 앞으로 쓴 줄 가운데 차례가 된 것을 잠가 가져온다(ADR-0036). 다른 서버가 잠근 줄은 기다리지 않고 건너뛴다. 부르는 쪽이 같은 트랜잭션에서 {@link
+     * 토픽 앞으로 쓴 줄 가운데 차례가 된 것을 잠가 가져온다(ADR-0039). 다른 서버가 잠근 줄은 기다리지 않고 건너뛴다. 부르는 쪽이 같은 트랜잭션에서 {@link
      * #postpone}으로 차례를 미뤄야 한다.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

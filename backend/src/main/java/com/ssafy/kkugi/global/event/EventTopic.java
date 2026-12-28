@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 내구 이벤트를 Kafka 토픽으로 전달한다고 표시한다(ADR-0036).
+ * 내구 이벤트를 Kafka 토픽으로 전달한다고 표시한다(ADR-0039).
  *
  * <p>표시한 이벤트는 발행 기록을 핸들러마다 쓰지 않고 토픽 앞으로 한 줄만 쓴다. 토픽에 전달한 뒤에는 {@link DurableEventHandler}마다 있는
  * consumer group이 따로 읽는다. {@code kkugi.event.kafka.enabled}가 꺼져 있으면 이 표시는 효과가 없고, 핸들러마다 발행 기록을 쓰는

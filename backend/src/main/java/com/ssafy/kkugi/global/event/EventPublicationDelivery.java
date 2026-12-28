@@ -167,7 +167,7 @@ class EventPublicationDelivery {
     }
 
     /**
-     * Kafka에서 받아 처리하지 못한 이벤트를 그 핸들러 앞의 발행 기록으로 남긴다. 이후의 재시도와 멈춤은 릴레이가 맡는다(ADR-0036). JSON으로 읽을 수 없는
+     * Kafka에서 받아 처리하지 못한 이벤트를 그 핸들러 앞의 발행 기록으로 남긴다. 이후의 재시도와 멈춤은 릴레이가 맡는다(ADR-0039). JSON으로 읽을 수 없는
      * 본문은 JSON 문자열로 감싼다. 그대로 두면 JSON 칸에 들어가지 않아 같은 이벤트에서 소비가 멈춘다.
      */
     void park(Handler handler, String payload) {

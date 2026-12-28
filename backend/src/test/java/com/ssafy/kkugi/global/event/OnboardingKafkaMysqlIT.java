@@ -53,7 +53,7 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mysql.MySQLContainer;
 
 /**
- * ADR-0036 T9~T15, T18. Kafka를 켠 서버에서 온보딩이 세 핸들러에 닿는 경로를 실제 브로커와 MySQL로 본다. 릴레이의 정기 실행은 꺼져 있어 직접
+ * ADR-0039 T9~T15, T18. Kafka를 켠 서버에서 온보딩이 세 핸들러에 닿는 경로를 실제 브로커와 MySQL로 본다. 릴레이의 정기 실행은 꺼져 있어 직접
  * 부른다.
  *
  * <p>Docker가 필요하므로 {@code ./gradlew mysqlTest}로 돌린다.

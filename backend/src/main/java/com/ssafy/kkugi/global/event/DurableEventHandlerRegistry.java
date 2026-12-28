@@ -88,7 +88,7 @@ class DurableEventHandlerRegistry implements SmartInitializingSingleton {
     }
 
     /**
-     * {@link EventTopic} 이벤트의 전달 경로를 만든다(ADR-0036). 토픽 앞으로 쓴 줄은 Kafka를 끈 뒤에도 남아 있을 수 있으므로, 그 ID는
+     * {@link EventTopic} 이벤트의 전달 경로를 만든다(ADR-0039). 토픽 앞으로 쓴 줄은 Kafka를 끈 뒤에도 남아 있을 수 있으므로, 그 ID는
      * 설정과 관계없이 등록한다.
      */
     private static List<EventRoute> connectRoutes(

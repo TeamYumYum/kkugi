@@ -25,7 +25,7 @@ import org.springframework.kafka.support.SendResult;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 
-/** ADR-0036 T16. 한 회차에서 일부만 확인받은 경우를 본다. */
+/** ADR-0039 T16. 한 회차에서 일부만 확인받은 경우를 본다. */
 class KafkaOutboxPublisherTest {
 
     private static final String ROUTE_ID = "kafka.test.ordered";

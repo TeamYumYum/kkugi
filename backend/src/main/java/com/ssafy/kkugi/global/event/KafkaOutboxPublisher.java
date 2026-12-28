@@ -23,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 토픽 앞으로 쓴 발행 기록을 묶어서 Kafka로 보낸다(ADR-0036).
+ * 토픽 앞으로 쓴 발행 기록을 묶어서 Kafka로 보낸다(ADR-0039).
  *
  * <p>전용 스레드 하나가 보낸다. 요청 스레드는 커밋한 뒤 {@link #signal()}로 깨우기만 하므로, 브로커가 멈춰도 요청은 기다리지 않는다. 이벤트 실행기도 쓰지
  * 않으므로 브로커가 멈춰도 뱃지 같은 다른 내구 이벤트의 전달이 늦어지지 않는다.

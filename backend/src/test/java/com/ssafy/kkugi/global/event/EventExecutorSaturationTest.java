@@ -37,7 +37,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-// ADR-0036 T1·T2. 이벤트 대기열이 찬 동안 연결 풀(10개)보다 많은 온보딩이 겹쳐도, 요청 스레드가 연결을 쥔 채 두 번째 연결을 기다리지 않는다.
+// ADR-0039 T1·T2. 이벤트 대기열이 찬 동안 연결 풀(10개)보다 많은 온보딩이 겹쳐도, 요청 스레드가 연결을 쥔 채 두 번째 연결을 기다리지 않는다.
 // 고치기 전에는 요청 스레드가 Coaching 핸들러를 직접 돌려 서로의 연결을 기다렸다.
 @SpringBootTest(properties = "spring.datasource.hikari.connection-timeout=3000")
 class EventExecutorSaturationTest {

@@ -20,7 +20,7 @@ import org.springframework.util.backoff.FixedBackOff;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 토픽마다, 핸들러마다 consumer group 하나를 띄운다(ADR-0036). group 이름은 핸들러 ID다. 그래서 한 핸들러가 밀리거나 실패해도 다른 핸들러의 진행에
+ * 토픽마다, 핸들러마다 consumer group 하나를 띄운다(ADR-0039). group 이름은 핸들러 ID다. 그래서 한 핸들러가 밀리거나 실패해도 다른 핸들러의 진행에
  * 영향을 주지 않는다.
  *
  * <p>group마다 스레드는 하나다. 스레드 수가 이 경로가 동시에 쥘 수 있는 DB 연결 수의 상한이다. 밀린 이벤트는 메모리가 아니라 토픽에 남는다.

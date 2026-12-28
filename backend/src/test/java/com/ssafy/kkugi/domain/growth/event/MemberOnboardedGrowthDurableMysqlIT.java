@@ -420,7 +420,7 @@ class MemberOnboardedGrowthDurableMysqlIT {
                     assertThat(onboarded()).isEqualTo(1);
                     verify(retry, never()).run(anyString(), any());
                     verify(recorder, never()).start(any(), any());
-                    // Coaching 핸들러 둘도 요청 스레드에서 돌지 않는다(ADR-0036)
+                    // Coaching 핸들러 둘도 요청 스레드에서 돌지 않는다(ADR-0039)
                     assertThat(coachingThreads).isEmpty();
                 });
 
