@@ -24,12 +24,16 @@ import com.ssafy.kkugi.global.error.ErrorCode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -139,6 +143,36 @@ class TargetChangeConcurrencyIT {
         CoachingPlan open = onlyOpen();
         assertThat(open.getSource()).isEqualTo(PlanSource.MANUAL);
         assertThat(open.getTargetKcal()).isEqualByComparingTo("1700");
+    }
+
+    // 다시 계산 둘이 같은 계획을 읽고 함께 쓰면 하나만 반영되고 늦은 쪽은 409다. H2는 잠금을 기다린 뒤의 답이 달라 여기서 본다
+    @Test
+    void recalcDuringRecalcCalculation() {
+        CyclicBarrier bothRead = new CyclicBarrier(2);
+        when(adjuster.adjust(any()))
+                .thenAnswer(
+                        invocation -> {
+                            bothRead.await(10, TimeUnit.SECONDS);
+                            return adjusted("1600.0");
+                        });
+        Runnable recalculate = () -> planService.choose(A, true);
+        Executor newThread = command -> new Thread(command).start();
+
+        CompletableFuture<Void> first = CompletableFuture.runAsync(recalculate, newThread);
+        CompletableFuture<Void> second = CompletableFuture.runAsync(recalculate, newThread);
+        List<Throwable> failures =
+                Stream.of(first, second)
+                        .map(future -> future.handle((done, failure) -> failure).join())
+                        .filter(Objects::nonNull)
+                        .toList();
+
+        assertThat(failures)
+                .singleElement()
+                .extracting(Throwable::getCause)
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        assertThat(onlyOpen().getTargetKcal()).isEqualByComparingTo("1600.0");
     }
 
     @Test

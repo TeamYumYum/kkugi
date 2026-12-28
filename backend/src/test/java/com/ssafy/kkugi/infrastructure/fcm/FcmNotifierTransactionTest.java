@@ -29,6 +29,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +73,12 @@ class FcmNotifierTransactionTest {
     @BeforeEach
     void enable() {
         given(client.enabled()).willReturn(true);
+    }
+
+    // 발송은 비동기다. 끝나기 전에 다음 테스트로 넘어가면 다음 테스트의 client에 이 발송이 기록된다
+    @AfterEach
+    void waitForPush() {
+        EventExecutorIdle.waitFor(firstBadgePushExecutor);
     }
 
     // T6. 부른 쪽 트랜잭션과 다른 읽기 전용 트랜잭션, 다른 EntityManager에서 읽는다. 그래야 자동 플러시가 부른 쪽 엔티티를 더티 체크하지 않는다
