@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.global.event;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -103,11 +104,9 @@ class EventExecutorSaturationTest {
                         .withImportOption(new ImportOption.DoNotIncludeTests())
                         .importPackages("com.ssafy.kkugi");
 
-        noMethods()
-                .should()
-                .beAnnotatedWith(Async.class)
-                .because("대기열이 차면 요청 스레드가 연결을 쥔 채 직접 실행한다. @DurableEventHandler를 쓴다(ADR-0035)")
-                .check(classes);
+        String reason = "대기열이 차면 요청 스레드가 연결을 쥔 채 직접 실행한다. @DurableEventHandler를 쓴다(ADR-0035)";
+        noMethods().should().beAnnotatedWith(Async.class).because(reason).check(classes);
+        noClasses().should().beAnnotatedWith(Async.class).because(reason).check(classes);
     }
 
     private void fillQueue(CountDownLatch release) {

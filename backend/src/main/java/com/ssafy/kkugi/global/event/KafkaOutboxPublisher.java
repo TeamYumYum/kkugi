@@ -15,7 +15,6 @@ import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -85,7 +84,8 @@ class KafkaOutboxPublisher implements SmartLifecycle {
         this.repository = repository;
         this.time = time;
         TransactionTemplate template = new TransactionTemplate(transactionManager);
-        // MySQL의 기본 격리 수준(REPEATABLE READ)에서는 SKIP LOCKED도 줄 사이의 간격을 잠근다. 서버 둘이 서로의 간격에 차례를 미룬 줄을 넣으려다
+        // MySQL의 기본 격리 수준(REPEATABLE READ)에서는 SKIP LOCKED도 줄 사이의 간격을 잠근다. 서버 둘이 서로의 간격에 차례를 미룬 줄을
+        // 넣으려다
         // 데드락이 나고, 새 발행 기록을 넣는 요청도 기다린다
         template.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.transactions = template;
@@ -169,6 +169,8 @@ class KafkaOutboxPublisher implements SmartLifecycle {
             markSent(sent);
         }
         if (failure != null) {
+            // 브로커가 디스크를 잃고 새로 떴으면 토픽부터 다시 만들어야 한다
+            topicsReady = false;
             throw failure;
         }
         return due.size();
@@ -191,7 +193,7 @@ class KafkaOutboxPublisher implements SmartLifecycle {
         EventRoute route = registry.route(publication.getHandlerId());
         try {
             return kafka.send(route.topic(), keyOf(route, publication), publication.getPayload());
-        } catch (KafkaException e) {
+        } catch (RuntimeException e) {
             return CompletableFuture.failedFuture(e);
         }
     }
@@ -242,6 +244,18 @@ class KafkaOutboxPublisher implements SmartLifecycle {
 
     private static List<Long> ids(List<EventPublication> publications) {
         return publications.stream().map(EventPublication::getId).toList();
+    }
+
+    /** 소비자의 종료와 겹쳐 기다리도록 바로 돌아온다. */
+    @Override
+    public void stop(Runnable callback) {
+        Thread.ofPlatform()
+                .name("kafka-outbox-stop")
+                .start(
+                        () -> {
+                            stop();
+                            callback.run();
+                        });
     }
 
     @Override

@@ -24,12 +24,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -50,7 +53,8 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mysql.MySQLContainer;
 
 /**
- * ADR-0036 T9~T15. Kafka를 켠 서버에서 온보딩이 세 핸들러에 닿는 경로를 실제 브로커와 MySQL로 본다. 릴레이의 정기 실행은 꺼져 있어 직접 부른다.
+ * ADR-0036 T9~T15, T18. Kafka를 켠 서버에서 온보딩이 세 핸들러에 닿는 경로를 실제 브로커와 MySQL로 본다. 릴레이의 정기 실행은 꺼져 있어 직접
+ * 부른다.
  *
  * <p>Docker가 필요하므로 {@code ./gradlew mysqlTest}로 돌린다.
  */
@@ -95,11 +99,14 @@ class OnboardingKafkaMysqlIT {
     @BeforeEach
     void register() {
         jdbc.update("delete from event_publication");
+        member = registerMember();
+    }
+
+    private long registerMember() {
         String id = "kafka-" + UUID.randomUUID();
-        member =
-                memberRegistrar
-                        .register(new SocialIdentity(SocialProvider.EMAIL_DEV, id, id))
-                        .getId();
+        return memberRegistrar
+                .register(new SocialIdentity(SocialProvider.EMAIL_DEV, id, id))
+                .getId();
     }
 
     // T9
@@ -258,6 +265,36 @@ class OnboardingKafkaMysqlIT {
                                         + " where processed_at is null and next_attempt_at is null",
                                 Integer.class))
                 .isEqualTo(1);
+    }
+
+    // T18. 브로커가 디스크를 잃어 토픽이 사라진 경우다. 서버를 다시 켜지 않아도 새 이벤트가 전달되고, Runbook의 SQL로 지난 이벤트를 다시 보낸다
+    @Test
+    void 토픽이_사라지면_다시_만들어_보내고_처리한_기록도_되돌려_보낼_수_있다() throws Exception {
+        onboard();
+        awaitHandled(1, 1, 1);
+        await().untilAsserted(() -> assertThat(unprocessed()).isZero());
+        long before = member;
+        try (Admin admin =
+                Admin.create(
+                        Map.of(
+                                AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG,
+                                KAFKA.getBootstrapServers()))) {
+            admin.deleteTopics(List.of(TOPIC)).all().get(10, TimeUnit.SECONDS);
+        }
+        jdbc.update("delete from weight_record where member_id = ?", before);
+        jdbc.update(
+                "update event_publication"
+                        + " set processed_at = null, attempts = 1, next_attempt_at = created_at"
+                        + " where handler_id = ? and processed_at >= '2026-01-01 00:00:00'",
+                TOPIC_ROW);
+        member = registerMember();
+        onboard();
+
+        awaitHandled(1, 1, 1);
+        member = before;
+        awaitHandled(1, 1, 1);
+        await().atMost(Duration.ofSeconds(20))
+                .untilAsserted(() -> assertThat(unprocessed()).isZero());
     }
 
     /** 남은 줄이 없을 때까지 보낸다. 다른 서버가 잠근 줄은 건너뛰므로 한 회차가 비어도 줄이 남았을 수 있다. */

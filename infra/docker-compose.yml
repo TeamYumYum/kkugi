@@ -66,6 +66,13 @@ services:
       - kafka-data:/var/lib/kafka/data
     ports:
       - "127.0.0.1:${KAFKA_HOST_PORT:-19092}:19092"
+    # 힙 512MB에 힙 밖의 메모리를 더한 값이다
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
 
   # 실험 추적 + 모델 레지스트리(ADR-11). 백엔드 스토어는 SQLite, 아티팩트는 볼륨.
   # --serve-artifacts로 아티팩트도 MLflow 서버를 거쳐 오가므로 ai·ml이 볼륨을 공유하지 않아도 된다.

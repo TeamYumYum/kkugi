@@ -9,7 +9,7 @@ import com.ssafy.kkugi.domain.member.event.MemberOnboarded;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
-// ADR-0036 T3. 실패를 삼키면 처리됨이 되어 다시 전달되지 않으므로 예외를 그대로 던진다.
+// ADR-0036 T4. 실패를 삼키면 처리됨이 되어 다시 전달되지 않으므로 예외를 그대로 던진다.
 class WeightRecordOnboardingHandlerTest {
 
     private final StartWeightService startWeightService = mock(StartWeightService.class);

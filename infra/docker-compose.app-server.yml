@@ -35,6 +35,9 @@ services:
     <<: *defaults
     profiles: ["data"]
 
+  kafka:
+    <<: *defaults
+
   # 블루그린 두 자리(S15P31E101-508)에 같은 설정을 준다
   backend-blue: &backend
     <<: *defaults

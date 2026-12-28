@@ -1,8 +1,12 @@
 package com.ssafy.kkugi.global.event;
 
 import com.ssafy.kkugi.global.event.DurableEventHandlerRegistry.Handler;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.context.SmartLifecycle;
@@ -32,6 +36,7 @@ class KafkaEventConsumers implements SmartLifecycle {
     static final int RETRIES = 2;
     private static final long RETRY_INTERVAL_MS = 200;
     private static final long SHUTDOWN_TIMEOUT_MS = 8_000;
+    private static final Duration START_RETRY_INTERVAL = Duration.ofSeconds(3);
 
     private final DurableEventHandlerRegistry registry;
     private final ConsumerFactory<String, String> consumers;
@@ -39,6 +44,8 @@ class KafkaEventConsumers implements SmartLifecycle {
     private final JsonMapper payloads = JsonMapper.builder().build();
     private final List<ConcurrentMessageListenerContainer<String, String>> containers =
             new ArrayList<>();
+    private boolean running;
+    private Thread starter;
 
     KafkaEventConsumers(
             DurableEventHandlerRegistry registry,
@@ -49,17 +56,47 @@ class KafkaEventConsumers implements SmartLifecycle {
         this.delivery = delivery;
     }
 
+    /**
+     * 소비자를 별도 스레드에서 띄운다. 브로커의 이름을 찾지 못하면 소비자를 만드는 순간 예외가 난다(컨테이너가 꺼진 compose가 그렇다). 시작 스레드에서 만들면
+     * 브로커 하나 때문에 서버가 뜨지 못하므로, 될 때까지 뒤에서 다시 한다.
+     */
     @Override
     public synchronized void start() {
-        if (isRunning()) {
+        if (running) {
             return;
         }
+        running = true;
+        starter = Thread.ofPlatform().name("kafka-consumers-start").daemon(true).start(this::run);
+    }
+
+    private void run() {
         for (EventRoute route : registry.routes()) {
             for (Handler handler : route.handlers()) {
-                containers.add(container(route, handler));
+                while (!startConsumer(route, handler)) {
+                    try {
+                        Thread.sleep(START_RETRY_INTERVAL);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
             }
         }
-        containers.forEach(ConcurrentMessageListenerContainer::start);
+    }
+
+    /** 띄웠거나 더 띄울 필요가 없으면 true다. 멈춘 뒤에 컨테이너가 남지 않도록 멈춤과 같은 잠금을 쓴다. */
+    private synchronized boolean startConsumer(EventRoute route, Handler handler) {
+        if (!running) {
+            return true;
+        }
+        ConcurrentMessageListenerContainer<String, String> container = container(route, handler);
+        try {
+            container.start();
+        } catch (RuntimeException e) {
+            log.warn("이벤트 소비자를 띄우지 못했다. 다시 시도한다. handler={}", handler.id(), e);
+            return false;
+        }
+        containers.add(container);
+        return true;
     }
 
     private ConcurrentMessageListenerContainer<String, String> container(
@@ -83,7 +120,8 @@ class KafkaEventConsumers implements SmartLifecycle {
             handler.invoke(payloads.readValue(message.value(), handler.eventType()));
         } catch (RuntimeException e) {
             throw e;
-        } catch (Exception e) {
+        } catch (Exception | Error e) {
+            // Error가 그대로 나가면 소비자가 끝나 재시작할 때까지 이 핸들러가 멈춘다. 다른 실패처럼 발행 기록으로 옮긴다
             throw new IllegalStateException(e);
         }
     }
@@ -108,14 +146,46 @@ class KafkaEventConsumers implements SmartLifecycle {
         return errors;
     }
 
+    /** 세 소비자를 함께 멈춘다. 차례로 멈추면 기다리는 시간이 더해져 Docker 강제 종료에 걸린다. */
     @Override
-    public synchronized void stop() {
-        containers.forEach(ConcurrentMessageListenerContainer::stop);
-        containers.clear();
+    public void stop(Runnable callback) {
+        List<ConcurrentMessageListenerContainer<String, String>> stopping;
+        synchronized (this) {
+            running = false;
+            if (starter != null) {
+                starter.interrupt();
+            }
+            stopping = List.copyOf(containers);
+            containers.clear();
+        }
+        if (stopping.isEmpty()) {
+            callback.run();
+            return;
+        }
+        AtomicInteger left = new AtomicInteger(stopping.size());
+        stopping.forEach(
+                container ->
+                        container.stop(
+                                () -> {
+                                    if (left.decrementAndGet() == 0) {
+                                        callback.run();
+                                    }
+                                }));
+    }
+
+    @Override
+    public void stop() {
+        CountDownLatch stopped = new CountDownLatch(1);
+        stop(stopped::countDown);
+        try {
+            stopped.await(SHUTDOWN_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override
     public synchronized boolean isRunning() {
-        return !containers.isEmpty();
+        return running;
     }
 }

@@ -12,7 +12,7 @@ import com.ssafy.kkugi.domain.workout.event.WorkoutSessionCompleted;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
-// ADR-0036 T3. 내구 핸들러라 실패를 던져야 다시 전달된다. 예외는 발행 기록 장치가 받으므로 운동 저장 요청까지 올라가지 않는다.
+// ADR-0036 T4. 내구 핸들러라 실패를 던져야 다시 전달된다. 예외는 발행 기록 장치가 받으므로 운동 저장 요청까지 올라가지 않는다.
 class WorkoutSessionCompletedHandlerTest {
 
     private final WeeklyWorkoutJudgmentService service = mock(WeeklyWorkoutJudgmentService.class);
