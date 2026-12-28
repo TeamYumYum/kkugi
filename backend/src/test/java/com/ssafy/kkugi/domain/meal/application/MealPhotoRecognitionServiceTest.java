@@ -12,6 +12,7 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 
@@ -74,10 +75,14 @@ class MealPhotoRecognitionServiceTest {
     @Autowired private EntityManager entityManager;
     @MockitoBean private FoodPhotoRecognizer recognizer;
     @MockitoBean private MealPhotoStorage storage;
+    @MockitoBean private PhotoRecognitionClaims claims;
     @MockitoSpyBean private MealPhotoRecognitionWriter writer;
+
+    private final PhotoRecognitionClaims.Claim claim = mock(PhotoRecognitionClaims.Claim.class);
 
     @BeforeEach
     void photoUrls() {
+        given(claims.acquire(any())).willReturn(claim);
         given(storage.readUrl(anyString()))
                 .willAnswer(invocation -> "https://photos.test/" + invocation.getArgument(0));
     }
@@ -560,6 +565,75 @@ class MealPhotoRecognitionServiceTest {
         assertThat(result.recognition().getId()).isEqualTo(winner.get().getId());
         then(storage).should().store(key.capture(), any(), any());
         assertThat(output).contains("key=" + key.getValue());
+    }
+
+    // 같은 값의 앞 요청을 기다린 뒤 실행권을 잡으면, 앞 요청이 기록한 사진 인식을 돌려주고 저장소와 인식 서버를 부르지 않는다
+    @Test
+    void 기다리는_동안_기록된_사진_인식을_돌려주고_인식하지_않는다() {
+        UUID clientUuid = UUID.randomUUID();
+        AtomicReference<MealPhotoRecognition> first = new AtomicReference<>();
+        given(claims.acquire(clientUuid))
+                .willAnswer(
+                        invocation -> {
+                            first.set(
+                                    recognitionRepository.save(
+                                            MealPhotoRecognition.failed(
+                                                            MEMBER,
+                                                            MealPhoto.of(PhotoFixtures.png()),
+                                                            RecognitionFailure.ERROR)
+                                                    .requestedAs(clientUuid)));
+                            return claim;
+                        });
+
+        PhotoRecognitionResult result = service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+
+        assertThat(result.created()).isFalse();
+        assertThat(result.recognition().getId()).isEqualTo(first.get().getId());
+        then(storage).should(never()).store(anyString(), any(), any());
+        then(recognizer).should(never()).recognize(any(), any());
+        then(claim).should().close();
+    }
+
+    // 실행권은 기록까지 마친 뒤에 놓는다. 먼저 놓으면 기다리던 요청이 기록을 보지 못하고 다시 인식한다
+    @Test
+    void 실행권은_기록한_뒤에_놓는다() {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        UUID clientUuid = UUID.randomUUID();
+
+        service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+
+        InOrder order = inOrder(claims, storage, recognizer, writer, claim);
+        order.verify(claims).acquire(clientUuid);
+        order.verify(storage).store(anyString(), any(), any());
+        order.verify(recognizer).recognize(any(), any());
+        order.verify(writer).record(anyLong(), eq(clientUuid), any(), any());
+        order.verify(claim).close();
+    }
+
+    @Test
+    void 저장소에_쓰지_못해도_실행권을_놓는다() {
+        willThrow(new BusinessException(ErrorCode.MEAL_PHOTO_STORAGE_UNAVAILABLE))
+                .given(storage)
+                .store(anyString(), any(), any());
+
+        assertError(
+                () -> service.recognize(MEMBER, UUID.randomUUID(), PhotoFixtures.jpeg()),
+                ErrorCode.MEAL_PHOTO_STORAGE_UNAVAILABLE);
+
+        then(claim).should().close();
+    }
+
+    @Test
+    void 요청_식별_값이_없거나_이미_기록됐으면_실행권을_잡지_않는다() {
+        given(recognizer.recognize(any(), any())).willReturn(new Failed(RecognitionFailure.ERROR));
+        UUID clientUuid = UUID.randomUUID();
+        service.recognize(MEMBER, null, PhotoFixtures.jpeg());
+        then(claims).should(never()).acquire(any());
+
+        service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+        service.recognize(MEMBER, clientUuid, PhotoFixtures.jpeg());
+
+        then(claims).should(times(1)).acquire(clientUuid);
     }
 
     private void recognizes(RecognizedFood... foods) {
