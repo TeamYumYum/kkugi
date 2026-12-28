@@ -285,14 +285,14 @@ export interface paths {
         };
         /**
          * AI 루틴 추천 사용 현황
-         * @description 이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         * @description 이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수(무료와 이용권의 합), 이용권 잔액, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
          */
         get: operations["getAiRoutineRecommendationUsage"];
         put?: never;
         /**
          * AI 루틴 추천 받기
          * @deprecated
-         * @description 새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).
+         * @description 새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 무료 횟수(주 5회)를 먼저 쓰고, 다 쓰면 이용권을 하나 쓴다. 추천을 받았을 때만 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 무료 5회와 이용권을 모두 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).
          */
         post: operations["createAiRoutineRecommendation"];
         delete?: never;
@@ -332,9 +332,49 @@ export interface paths {
         put?: never;
         /**
          * AI 루틴 추천 작업 등록
-         * @description 설문을 검사하고 추천 작업을 등록한 뒤 곧바로 202와 작업 ID를 준다. AI는 워커가 부른다. 앱은 작업 조회를 몇 초 간격으로 불러 SUCCEEDED나 FAILED가 될 때까지 기다린다. 등록 응답을 못 받았으면 같은 clientRequestId로 다시 보내도 된다. 같은 값이면 처음 만든 작업을 상태와 관계없이 202로 준다. 추천을 받았을 때만 주 5회에 세고, FAILED는 세지 않는다. 한도는 이번 주 받은 추천과 진행 중 작업을 합쳐 본다. 오류: INVALID_INPUT(400) clientRequestId 없음·범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 다른 clientRequestId의 작업이 진행 중(그 작업의 결과는 사용 현황으로 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) 운동 후보가 너무 많아 추천할 수 없음(횟수를 세지 않는다).
+         * @description 설문을 검사하고 추천 작업을 등록한 뒤 곧바로 202와 작업 ID를 준다. AI는 워커가 부른다. 앱은 작업 조회를 몇 초 간격으로 불러 SUCCEEDED나 FAILED가 될 때까지 기다린다. 등록 응답을 못 받았으면 같은 clientRequestId로 다시 보내도 된다. 같은 값이면 처음 만든 작업을 상태와 관계없이 202로 준다. 무료 횟수(주 5회)를 먼저 쓰고, 다 쓰면 이용권을 하나 쓴다. 추천을 받았을 때만 세고, FAILED는 세지 않으며 쓴 이용권을 돌려준다. 한도는 이번 주 받은 추천과 진행 중 작업을 합쳐 본다. 오류: INVALID_INPUT(400) clientRequestId 없음·범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 다른 clientRequestId의 작업이 진행 중(그 작업의 결과는 사용 현황으로 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 무료 5회와 이용권을 모두 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) 운동 후보가 너무 많아 추천할 수 없음(횟수를 세지 않는다).
          */
         post: operations["createAiRoutineRecommendationJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 주문 만들기
+         * @description 주문을 만들고 주문번호와 금액을 준다. 금액은 서버의 상품 가격이다. 같은 회원의 같은 clientRequestId면 처음 만든 주문을 준다. 오류: INVALID_INPUT(400), UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), PAYMENT_ORDER_CONFLICT(409) 같은 clientRequestId로 다른 상품을 주문함, PAYMENT_UNAVAILABLE(503) 결제를 받지 않는 서버.
+         */
+        post: operations["createPaymentOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/orders/{orderNo}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 결제 승인
+         * @description 결제창 인증을 마친 결제를 승인하고 주문 상태를 준다. 여러 번 보내도 승인은 한 번이다. PAID면 이용권을 준다. FAILED면 돈이 나가지 않았고 새 주문으로 다시 산다. CONFIRMING이나 UNKNOWN이면 승인 여부를 확인하는 중이므로 다시 결제하지 않고 주문 조회로 기다린다. 오류: INVALID_INPUT(400), PAYMENT_AMOUNT_MISMATCH(400) 금액이 주문과 다름, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), PAYMENT_ORDER_NOT_FOUND(404) 없거나 다른 회원의 주문, PAYMENT_ORDER_CONFLICT(409) 다른 결제로 이미 처리한 주문, PAYMENT_UNAVAILABLE(503) 결제를 받지 않는 서버.
+         */
+        post: operations["confirmPaymentOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -953,6 +993,46 @@ export interface paths {
          * @description 본인의 그 종목 현재 PR을 반복 횟수 오름차순으로 돌려준다. 같은 반복 횟수에서 가장 무거운 기록 하나가 그 횟수의 현재 PR이고, 기준선으로 보관한 첫 기록도 가장 무거우면 함께 보여 준다. 종목 이름은 운동 카탈로그에서 읽는다. 아직 그 종목으로 세운 기록이 없으면 빈 배열로 200이다. 오류: INVALID_INPUT(400) exerciseId 누락·0 이하·형식 오류, 카탈로그에 없는 종목, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
          */
         get: operations["getPersonalRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 파는 상품 조회
+         * @description 상품과 결제창을 여는 데 필요한 값을 준다. provider가 OFF면 결제를 받지 않는 서버이고 화면은 구매 버튼을 막는다. FAKE는 로컬 개발용이라 결제창 없이 승인으로 넘어간다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).
+         */
+        get: operations["getPaymentCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/orders/{orderNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 주문 조회
+         * @description 주문 상태를 준다. CONFIRMING이나 UNKNOWN이면 결제사에 확인하는 중이므로 몇 초 간격으로 다시 부른다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), PAYMENT_ORDER_NOT_FOUND(404) 없거나 다른 회원의 주문.
+         */
+        get: operations["getPaymentOrder"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2158,6 +2238,60 @@ export interface components {
             success?: boolean;
             data?: components["schemas"]["AiRoutineRecommendationJobResponse"];
             error?: components["schemas"]["ErrorDetail"];
+        };
+        PaymentOrderCreateRequest: {
+            /**
+             * Format: uuid
+             * @description 화면이 만든 등록 키. 다시 보낼 때 같은 값을 쓴다
+             */
+            clientRequestId: string;
+            /**
+             * @description 상품 코드
+             * @enum {string}
+             */
+            productCode: "AI_ROUTINE_5";
+        };
+        ApiResponsePaymentOrderResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PaymentOrderResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        PaymentOrderResponse: {
+            /** @description 주문번호 */
+            orderNo: string;
+            /**
+             * @description 상품 코드
+             * @enum {string}
+             */
+            productCode: "AI_ROUTINE_5";
+            /** @description 상품 이름 */
+            productName: string;
+            /**
+             * Format: int64
+             * @description 원 단위 금액
+             */
+            amount: number;
+            /**
+             * @description READY 승인 전, CONFIRMING 승인 중, UNKNOWN 승인 여부 확인 중, PAID 결제됨, FAILED 결제되지 않음
+             * @enum {string}
+             */
+            status: "READY" | "CONFIRMING" | "UNKNOWN" | "PAID" | "FAILED";
+            /** @description FAILED일 때의 이유 코드 */
+            failureCode?: string | null;
+            /**
+             * Format: date-time
+             * @description 승인 시각(+09:00). PAID일 때만 있다
+             */
+            approvedAt?: string | null;
+        };
+        PaymentConfirmRequest: {
+            /** @description 결제사의 결제 키 */
+            paymentKey: string;
+            /**
+             * Format: int64
+             * @description 원 단위 금액. 주문 금액과 다르면 승인하지 않는다
+             */
+            amount: number;
         };
         OnboardingRequest: {
             /**
@@ -3488,9 +3622,14 @@ export interface components {
             usedCount: number;
             /**
              * Format: int32
-             * @description 이번 주에 남은 횟수. 0이면 버튼을 막는다
+             * @description 지금 더 받을 수 있는 횟수. 이번 주에 남은 무료 횟수와 이용권을 더한 값이다. 0이면 버튼을 막는다
              */
             remainingCount: number;
+            /**
+             * Format: int32
+             * @description 남은 이용권 수. 주가 바뀌어도 사라지지 않는다
+             */
+            passCount: number;
             /**
              * Format: date-time
              * @description 횟수가 다시 채워지는 시각. 다음 월요일 0시(+09:00)
@@ -3555,6 +3694,36 @@ export interface components {
              * @description 그 기록을 세운 운동 세션 ID. 기록 상세 경로의 sessionId다. 그 세션에 삭제 표식이 있으면 상세 조회는 WORKOUT_SESSION_NOT_FOUND(404)다
              */
             sessionId: number;
+        };
+        ApiResponsePaymentCatalogResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PaymentCatalogResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        PaymentCatalogResponse: {
+            /**
+             * @description OFF 결제 안 받음, FAKE 로컬 가짜 결제사, TOSS 토스페이먼츠 테스트
+             * @enum {string}
+             */
+            provider: "OFF" | "FAKE" | "TOSS";
+            /** @description 결제창을 여는 공개 키. TOSS일 때만 있다 */
+            clientKey?: string | null;
+            /** @description 상품 목록 */
+            products: components["schemas"]["PaymentProductItem"][];
+        };
+        PaymentProductItem: {
+            /**
+             * @description 상품 코드
+             * @enum {string}
+             */
+            productCode: "AI_ROUTINE_5";
+            /** @description 상품 이름 */
+            name: string;
+            /**
+             * Format: int64
+             * @description 원 단위 가격
+             */
+            amount: number;
         };
         ApiResponseMemberNotificationPageResponse: {
             success?: boolean;
@@ -5300,7 +5469,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
-            /** @description WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다 */
+            /** @description WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 무료 5회와 이용권을 모두 썼다 */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5440,7 +5609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
-            /** @description WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다 */
+            /** @description WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 무료 5회와 이용권을 모두 썼다 */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5456,6 +5625,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    createPaymentOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentOrderCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePaymentOrderResponse"];
+                };
+            };
+        };
+    };
+    confirmPaymentOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePaymentOrderResponse"];
                 };
             };
         };
@@ -6680,6 +6899,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    getPaymentCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePaymentCatalogResponse"];
+                };
+            };
+        };
+    };
+    getPaymentOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePaymentOrderResponse"];
                 };
             };
         };

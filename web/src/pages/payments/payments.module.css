@@ -1,0 +1,103 @@
+/* 이용권 결제(ADR-0038). 로그인 화면처럼 회색 바닥 가운데에 흰 카드 하나를 둔다. */
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 48px 16px;
+  font-family: var(--font-family);
+  font-size: var(--t5);
+  color: var(--fg-neutral);
+  background: var(--bg-layer-basement);
+  word-break: keep-all;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 440px;
+  padding: 40px 32px 32px;
+  border: 1px solid var(--stroke-neutral-muted);
+  border-radius: var(--radius-xl);
+  background: var(--bg-layer-default);
+}
+
+.card p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.card .title {
+  margin: 0 0 12px;
+  font-size: var(--t9);
+  font-weight: 700;
+  line-height: 32px;
+}
+
+.card .muted {
+  color: var(--fg-neutral-muted);
+  font-size: var(--t4);
+  overflow-wrap: anywhere;
+}
+
+.card .notice {
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-warning-weak);
+  font-size: var(--t4);
+}
+
+.card .error {
+  color: var(--fg-critical);
+  font-size: var(--t4);
+}
+
+.products {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.product .button {
+  grid-column: 1 / -1;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg-brand-button);
+  color: var(--fg-on-solid);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.button:disabled {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+  cursor: not-allowed;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--stroke-focus);
+  outline-offset: 2px;
+}
