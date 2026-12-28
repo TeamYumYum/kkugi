@@ -1,0 +1,132 @@
+diff --git a/backend/src/main/java/com/ssafy/kkugi/domain/meal/application/MealPhotoRecognitionService.java b/backend/src/main/java/com/ssafy/kkugi/domain/meal/application/MealPhotoRecognitionService.java
+index 7af2f98..89bb572 100644
+--- a/backend/src/main/java/com/ssafy/kkugi/domain/meal/application/MealPhotoRecognitionService.java
++++ b/backend/src/main/java/com/ssafy/kkugi/domain/meal/application/MealPhotoRecognitionService.java
+@@ -30,6 +30,7 @@ public class MealPhotoRecognitionService {
+     private final MealPhotoRecognitionRepository repository;
+     private final MealPhotoStorage storage;
+     private final MealPhotoUrls photoUrls;
++    private final PhotoClaim claim;
+ 
+     /**
+      * 사진을 인식하고 사진과 결과를 저장한다. 사진 검사와 촬영 위치(GPS) 제거, 저장소 저장, 인식 서버 호출을 이 차례로 트랜잭션 밖에서 하고 결과만 트랜잭션으로
+@@ -45,6 +46,34 @@ public class MealPhotoRecognitionService {
+      *     {@code UNSUPPORTED_MEDIA_TYPE}, 저장소에 쓰지 못하면 {@code MEAL_PHOTO_STORAGE_UNAVAILABLE}
+      */
+     public PhotoRecognitionResult recognize(long memberId, UUID clientUuid, byte[] content) {
++        if (clientUuid == null || !claim.enabled()) {
++            return recognizeOnce(memberId, clientUuid, content);
++        }
++        PhotoRecognitionResult done = existing(memberId, clientUuid);
++        if (done != null) {
++            return done;
++        }
++        String owner = UUID.randomUUID().toString();
++        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(25).toNanos();
++        while (!claim.acquire(clientUuid, owner)) {
++            if (System.nanoTime() > deadline) {
++                throw new IllegalStateException("proto wait timeout");
++            }
++            try {
++                Thread.sleep(200);
++            } catch (InterruptedException e) {
++                Thread.currentThread().interrupt();
++                throw new IllegalStateException(e);
++            }
++        }
++        try {
++            return recognizeOnce(memberId, clientUuid, content); // 다시 조회한 뒤 진행한다
++        } finally {
++            claim.release(clientUuid, owner);
++        }
++    }
++
++    private PhotoRecognitionResult recognizeOnce(long memberId, UUID clientUuid, byte[] content) {
+         if (clientUuid != null) {
+             PhotoRecognitionResult existing = existing(memberId, clientUuid);
+             if (existing != null) {
+diff --git a/backend/src/main/java/com/ssafy/kkugi/domain/meal/application/PhotoClaim.java b/backend/src/main/java/com/ssafy/kkugi/domain/meal/application/PhotoClaim.java
+new file mode 100644
+index 0000000..b30296a
+--- /dev/null
++++ b/backend/src/main/java/com/ssafy/kkugi/domain/meal/application/PhotoClaim.java
+@@ -0,0 +1,79 @@
++package com.ssafy.kkugi.domain.meal.application;
++
++import java.time.Duration;
++import java.util.UUID;
++import lombok.extern.slf4j.Slf4j;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.dao.DataAccessException;
++import org.springframework.data.redis.core.StringRedisTemplate;
++import org.springframework.data.redis.core.script.DefaultRedisScript;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Component;
++
++/** 비교 실험용 프로토타입. 커밋하지 않는다. */
++@Slf4j
++@Component
++public class PhotoClaim {
++    private static final DefaultRedisScript<Long> RELEASE =
++            new DefaultRedisScript<>(
++                    "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0",
++                    Long.class);
++    private final StringRedisTemplate redis;
++    private final JdbcTemplate jdbc;
++    private final String mode;
++    private final Duration lease;
++
++    PhotoClaim(
++            StringRedisTemplate redis,
++            JdbcTemplate jdbc,
++            @Value("${proto.claim.mode:none}") String mode,
++            @Value("${proto.claim.lease:15s}") Duration lease) {
++        this.redis = redis;
++        this.jdbc = jdbc;
++        this.mode = mode;
++        this.lease = lease;
++    }
++
++    boolean enabled() {
++        return !mode.equals("none");
++    }
++
++    boolean acquire(UUID uuid, String owner) {
++        if (mode.equals("db")) {
++            long us = lease.toMillis() * 1000;
++            return jdbc.update(
++                                    "insert ignore into proto_photo_claim values (?,?,now(6)+interval ? microsecond)",
++                                    uuid.toString(), owner, us)
++                            == 1
++                    || jdbc.update(
++                                    "update proto_photo_claim set owner=?, expires_at=now(6)+interval ? microsecond"
++                                            + " where client_uuid=? and expires_at<now(6)",
++                                    owner, us, uuid.toString())
++                            == 1;
++        }
++        try {
++            return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key(uuid), owner, lease));
++        } catch (DataAccessException e) {
++            log.warn("claim redis unavailable, fail-open: {}", e.getClass().getSimpleName());
++            return true;
++        }
++    }
++
++    void release(UUID uuid, String owner) {
++        if (mode.equals("db")) {
++            jdbc.update(
++                    "delete from proto_photo_claim where client_uuid=? and owner=?",
++                    uuid.toString(), owner);
++            return;
++        }
++        try {
++            redis.execute(RELEASE, java.util.List.of(key(uuid)), owner);
++        } catch (DataAccessException e) {
++            log.warn("claim release failed: {}", e.getClass().getSimpleName());
++        }
++    }
++
++    private static String key(UUID uuid) {
++        return "meal:photo-recognition:claim:" + uuid;
++    }
++}
