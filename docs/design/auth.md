@@ -55,10 +55,11 @@ ADR-0019가 "왜 이 방식인가"를 남기고, 이 문서는 "실제로 어떻
 | `POST /api/v1/auth/login/dev` | 개발용 이메일 로그인. 7장 설정이 켜진 환경에만 존재 |
 | `POST /api/v1/auth/login/review` | Play 심사용 테스트 계정 로그인. 7장 비밀번호가 없는 환경에서는 404(5.7절) |
 | `POST /api/v1/auth/refresh` | 토큰 재발급 |
+| `POST /api/v1/payments/webhooks/toss` | 결제사가 부르는 웹훅. 로그인 대신 HMAC 서명을 확인한다. 보안 키가 없으면 모두 거부한다(ADR-0038) |
 
 그 밖의 `/api/v1/**`는 인증이 필요하다. `POST /api/v1/auth/logout`은 액세스 토큰이 있어야 한다.
 
-인증된 요청 가운데 `/api/v1/auth/**`, `POST /api/v1/members/me/onboarding`, `DELETE /api/v1/members/me`(탈퇴), `/api/v1/admin/**`를 뺀 `/api/v1/**`는 온보딩을 마친 회원만 부를 수 있다(REQ-MEMBER-07). 관리자 API는 보안 필터가 ADMIN만 통과시키므로, 관리자는 신체 정보를 넣는 온보딩 없이 관리자 API를 부른다. 관리자도 다른 API는 온보딩을 마쳐야 부른다(S15P31E101-266). 서버는 요청마다 회원의 온보딩 여부를 DB에서 확인하고, 탈퇴한 회원이면 401 `MEMBER_WITHDRAWN`, 온보딩 전이거나 회원 행이 없으면 403 `MEMBER_NOT_ONBOARDED`다. 탈퇴 뒤 다른 기기에 남은 액세스 토큰은 이 검사가 막는다(5.6절). 토큰이 없거나 틀린 요청은 이 검사 전에 보안 필터가 401로 막는다. 검사는 Member가 맡는다(S15P31E101-33).
+인증된 요청 가운데 `/api/v1/auth/**`, `/api/v1/payments/webhooks/**`, `POST /api/v1/members/me/onboarding`, `DELETE /api/v1/members/me`(탈퇴), `/api/v1/admin/**`를 뺀 `/api/v1/**`는 온보딩을 마친 회원만 부를 수 있다(REQ-MEMBER-07). 관리자 API는 보안 필터가 ADMIN만 통과시키므로, 관리자는 신체 정보를 넣는 온보딩 없이 관리자 API를 부른다. 관리자도 다른 API는 온보딩을 마쳐야 부른다(S15P31E101-266). 서버는 요청마다 회원의 온보딩 여부를 DB에서 확인하고, 탈퇴한 회원이면 401 `MEMBER_WITHDRAWN`, 온보딩 전이거나 회원 행이 없으면 403 `MEMBER_NOT_ONBOARDED`다. 탈퇴 뒤 다른 기기에 남은 액세스 토큰은 이 검사가 막는다(5.6절). 토큰이 없거나 틀린 요청은 이 검사 전에 보안 필터가 401로 막는다. 검사는 Member가 맡는다(S15P31E101-33).
 
 ## 5. 흐름
 

@@ -357,7 +357,7 @@ erDiagram
         bigint id PK
         bigint member_id "Member ID 참조"
         date week_start_date "받은 주의 월요일(한국 시간)"
-        int ordinal "주 안의 순번 1-5"
+        int ordinal "주 안의 순번. 5까지 무료"
         json routines "AI가 고른 루틴. 설문과 설명은 없다"
         tinyint is_medical_notice "의료 안내 여부"
         datetime created_at "한국 시간"
@@ -379,6 +379,20 @@ erDiagram
         datetime created_at
         datetime updated_at
         datetime finished_at
+    }
+    ai_routine_pass {
+        bigint member_id PK "Member ID 참조"
+        int balance "남은 이용권. 0 이상"
+        datetime created_at
+        datetime updated_at
+    }
+    ai_routine_pass_entry {
+        bigint id PK
+        bigint member_id "Member ID 참조"
+        varchar entry_type "GRANT, USE, RESTORE"
+        bigint source_id "GRANT는 결제 주문, 나머지는 작업"
+        int quantity
+        datetime created_at
     }
     adjustment {
         bigint id PK
@@ -411,13 +425,14 @@ erDiagram
 - `personal_record`는 같은 종목·횟수의 기준선과 PR을 추가만 하는 이력이다(S15P31E101-562, Q-WORKOUT-18·25). 처음 보는 조합은 `BASELINE`으로 남긴다. 이전 최고 무게를 넘으면 `RECORD`로 남긴다. `(member_id, exercise_id, reps, weight_kg)` 유일 키는 동시 저장의 중복을 막는다. 이 키는 회원별 조합의 최고 무게 조회에도 쓰인다.
 - 완료 세트의 실제 무게와 횟수가 모두 있을 때만 PR을 판정한다. 한 운동의 같은 조합은 가장 무거운 세트 하나만 남긴다. 무게는 입력값을 그대로 쓰며, `achieved_at`은 선택한 세트의 완료 시각이다. `created_at`은 서버의 행 생성 시각이다. 갱신하지 않으므로 `updated_at`은 없다.
 - 운동 최초 저장과 PR 저장은 같은 트랜잭션이다. 재전송·내용 충돌·소유자 불일치·삭제 표식 기록은 판정하지 않는다. 저장 응답의 `newRecords`에는 실제로 추가한 `RECORD`만 담는다. 기준선과 동시 저장의 중복은 담지 않는다. 현재 PR과 누적 횟수의 조회 API는 후속 범위다.
-- `ai_routine_recommendation`은 회원이 받은 AI 루틴 추천 하나다(REQ-WORKOUT-01, D54, S15P31E101-573). 행 수가 그 주의 사용 횟수다. `(member_id, week_start_date, ordinal)` 유일 키와 `ordinal BETWEEN 1 AND 5` CHECK가 회원·주마다 5회를 넘지 않게 한다. 동시 요청에서 유일 키에 막힌 쪽은 순번을 다시 세어 저장한다. 설문과 AI 설명 문장은 저장하지 않고 의료 안내 여부만 저장한다. 만든 뒤 바꾸지 않으므로 `updated_at`이 없고, 탈퇴 때만 지운다. `ai_routine_recommendation_job.recommendation_id`가 이 행을 참조한다(S15P31E101-807).
+- `ai_routine_recommendation`은 회원이 받은 AI 루틴 추천 하나다(REQ-WORKOUT-01, D54, S15P31E101-573). 행 수가 그 주의 사용 횟수다. `(member_id, week_start_date, ordinal)` 유일 키가 같은 순번을 두 번 쓰지 못하게 한다. 순번 5까지는 무료이고, 그 위는 이용권을 하나 써야 저장한다. 그래서 CHECK는 `ordinal >= 1`만 본다(ADR-0038). 동시 요청에서 유일 키에 막힌 쪽은 순번을 다시 세어 저장한다. 설문과 AI 설명 문장은 저장하지 않고 의료 안내 여부만 저장한다. 만든 뒤 바꾸지 않으므로 `updated_at`이 없고, 탈퇴 때만 지운다. `ai_routine_recommendation_job.recommendation_id`가 이 행을 참조한다(S15P31E101-807).
 - `ai_routine_recommendation_job`은 추천 받기 한 번의 작업이다(S15P31E101-807). 앱이 등록하면 행이 생기고, 워커가 claim해 AI를 부른 뒤 결과를 남긴다.
   - `(member_id, client_request_id)` 유일 키가 같은 등록을 한 번만 받는다. 응답을 못 받은 앱이 같은 키로 다시 보내면 같은 행을 돌려준다.
   - 진행 중(`PENDING`·`RUNNING`) 작업은 회원마다 하나다. 생성 열 `active_member_id`의 유일 키가 서버 대수와 관계없이 막는다.
   - 워커는 `FOR UPDATE SKIP LOCKED`로 claim하고 `lease_token`·`lease_until`을 쓴다. lease가 끝난 `RUNNING` 행은 다른 워커가 다시 claim한다(takeover). 결과 저장과 완료는 `lease_token`이 맞을 때만 한 트랜잭션에서 한다.
   - `survey`와 `weight_kg`는 워커가 실행하려고 잠시 둔다. 자유 입력에 건강 정보가 들어갈 수 있어 끝나면 NULL로 비운다. 끝난 행은 7일 뒤 지운다.
-  - 성공해야 `ai_routine_recommendation` 행이 생기므로, 실패한 작업은 주 5회 횟수를 쓰지 않는다. 한도 검사는 "저장된 추천 + 진행 중 작업"으로 한다.
+  - 성공해야 `ai_routine_recommendation` 행이 생기므로, 실패한 작업은 주 5회 횟수를 쓰지 않는다. 한도 검사는 "저장된 추천 + 진행 중 작업"으로 한다. 무료 횟수가 없으면 등록할 때 이용권을 하나 쓰고, 작업이 실패하면 돌려준다(ADR-0038).
+- `ai_routine_pass`는 회원의 이용권 잔액이고 `ai_routine_pass_entry`는 그 이력이다(ADR-0038). 이력의 `(entry_type, source_id)` 유일 키가 같은 결제의 지급, 같은 작업의 사용과 환원을 한 번으로 막는다. `source_id`는 `GRANT`면 결제 주문 ID, `USE`와 `RESTORE`면 작업 ID다. 잔액은 조건부 UPDATE로만 바꾸고 0보다 작아지지 않는다. 회원이 탈퇴하면 둘 다 지운다.
 - `ai_routine_recommendation.routines`의 루틴 이름은 AI가 지어서 회원의 자유 입력(수술·통증 내용 등)을 되풀이할 수 있다. 그래서 이 JSON을 개인정보로 다루고, 로그에 남기지 않으며 탈퇴 때 지운다(S15P31E101-573 리뷰). 주는 저장하는 시각(한국 시간)으로 정한다.
 - `adjustment`·심박·칼로리·볼륨 칸은 기존 MVP2 초안이다. 심박은 워치와 함께 폐기했다(2026-11-02). 볼륨과 조정 계약은 이 도식으로 확정하지 않는다. 실제 운동일의 집계 기준은 Q-WORKOUT-24에서 정한다.
 
@@ -722,7 +737,63 @@ erDiagram
 | `WeightRecorded` | `weight_record` | `program`(재조정 시 새 행) |
 | `DailyGoalJudged` | `daily_goal.is_achieved`·`judged_at`·`intake_kcal` | `growth_daily_judgment`, `growth_record` 식단 스트릭 |
 | `WeeklyWorkoutGoalJudged` | `weekly_workout_judgment` | `growth_weekly_judgment`, `growth_record` 운동 스트릭 |
+| `PaymentCompleted` | `payment_order`, `payment_ledger_entry`(결제를 확정했을 때만 발행) | `ai_routine_pass`, `ai_routine_pass_entry` |
 | `MemberWithdrawn` | `member.status`·`deactivated_at`(닉네임·온보딩 시각 비움), `member_profile`·`social_account` 삭제 | Meal: `meal_photo_recognition`·사진 `meal`의 `member_id`를 null로, 사진 없는 `meal`·`meal_item` 삭제(3장). Workout: 운동 기록·루틴·일정 삭제(4장). Coaching: `program`·`daily_goal`·`weight_record`·`weekly_workout_goal`·`weekly_workout_judgment` 삭제(5장). Growth: 네 테이블 삭제(6장) |
+
+### Payment 테이블
+
+소유 Payment. 이용권 결제의 주문, 원장, 불일치다([ADR-0038](../adr/0038-payment-order-state-and-reconciliation.md)).
+
+```mermaid
+erDiagram
+    payment_order ||--o| payment_ledger_entry : "확정되면 한 행"
+
+    payment_order {
+        bigint id PK
+        varchar order_no "결제사에 보내는 주문번호. 유일"
+        bigint member_id "Member ID 참조"
+        char client_request_id "화면이 만든 요청 ID. 회원마다 유일"
+        varchar product_code "주문할 때의 상품"
+        int quantity "주문할 때의 이용권 수"
+        bigint amount "주문할 때의 가격(원)"
+        varchar status "READY, CONFIRMING, UNKNOWN, PAID, FAILED"
+        varchar payment_key "결제사의 결제 키. 유일"
+        datetime confirm_requested_at "처음 승인을 부른 시각"
+        datetime next_check_at "다음에 확인할 시각"
+        int check_count
+        varchar failure_code
+        datetime approved_at
+        datetime created_at
+        datetime updated_at
+    }
+    payment_ledger_entry {
+        bigint id PK
+        bigint payment_order_id FK "유일"
+        varchar order_no
+        varchar payment_key
+        varchar transaction_key "결제사의 거래 키. 유일"
+        bigint amount
+        datetime approved_at
+        datetime created_at
+    }
+    payment_reconciliation_issue {
+        bigint id PK
+        varchar issue_type "거래 키와 함께 유일"
+        varchar transaction_key
+        varchar order_no
+        bigint provider_amount
+        bigint ledger_amount
+        datetime detected_at
+        datetime resolved_at "자동으로 맞췄으면 그 시각"
+        datetime created_at
+        datetime updated_at
+    }
+```
+
+- 주문 상태는 조건부 UPDATE로만 바꾼다. `PAID`로 바꾼 트랜잭션이 원장 한 행과 지급 이벤트의 발행 기록을 함께 저장한다.
+- `payment_ledger_entry`는 추가만 한다. 고치거나 지우지 않는다. 그래서 `updated_at`이 없다.
+- 주문번호, 결제 키, 거래 키는 대소문자를 구분한다. 그래서 이 칸만 `utf8mb4_bin`이다.
+- 회원이 탈퇴해도 세 테이블은 지우지 않는다. 거래 기록을 보관해야 하기 때문이다. 결제사에는 회원 ID를 보내지 않는다.
 
 ### 공통 테이블
 
