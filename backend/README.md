@@ -148,6 +148,7 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 | `infrastructure/ai` | 있음 | FastAPI 공통 클라이언트 구현(ADR-0011). 각 컨텍스트의 `application/`은 자기 포트를 통해 사용하며 이 구현을 직접 참조하지 않는다. 지금은 Meal 사진 인식 포트 `FoodPhotoRecognizer`의 구현 `VisionFoodPhotoRecognizer`(`POST /ai/vision`)만 있다(S15P31E101-174) |
 | `infrastructure/fcm` | 예정 | FCM 발송(ADR-13) |
 | `infrastructure/oauth` | 있음 | 카카오·구글 토큰 확인. `domain/member/application`의 포트 `SocialIdentityVerifier`를 provider별로 구현한다 |
+| `infrastructure/redis` | 있음 | Redis 구현. Meal의 포트 `PhotoRecognitionClaims`를 전용 연결로 구현해, 같은 사진의 동시 요청이 AI를 한 번만 부르게 한다 |
 | `infrastructure/mlflow` | 예정 | MLflow REST 프록시(ADR-11) |
 
 `global/`·`infrastructure/`·`SecurityConfig` 변경은 공통 경로 변경(엄격, 백엔드 공통 담당 승인)이다.

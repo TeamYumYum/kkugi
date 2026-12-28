@@ -89,6 +89,21 @@ class WorkoutMemberDataEraserTest extends WorkoutWithdrawalFixtures {
     }
 
     @Test
+    void 탈퇴_회원의_저장_잠금_행도_지운다() {
+        assertThat(lockCount(MEMBER_A)).isEqualTo(1);
+
+        eraser.erase(MEMBER_A);
+
+        assertThat(lockCount(MEMBER_A)).isZero();
+        assertThat(lockCount(MEMBER_B)).isEqualTo(1);
+    }
+
+    private long lockCount(long member) {
+        return jdbc.queryForObject(
+                "select count(*) from workout_member_lock where member_id = ?", Long.class, member);
+    }
+
+    @Test
     void 탈퇴_회원의_AI_추천_결과도_지운다() {
         LocalDate week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         for (long member : new long[] {MEMBER_A, MEMBER_B}) {

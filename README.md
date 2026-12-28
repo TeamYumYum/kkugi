@@ -173,6 +173,7 @@ flowchart LR
 | **하네스(ai-dev-harness)** | AI 작업의 판정(경량·표준·엄격), 플랜·리뷰 산출물, 로컬 hooks, 아키텍처 규칙 테스트, MR 본문 검사를 한 설정으로 묶는다 | [harness.json](harness.json) · [.harness/](.harness/) · [AGENTS.md](AGENTS.md) |
 | **AgentOps** | 팀원 PC의 Claude Code·Codex 텔레메트리(토큰, 추정 비용, 도구 허용·거부, hooks 개입)를 관측 서버로 모아 Grafana에서 사람별로 본다 | [ADR-0026](docs/adr/0026-agent-telemetry-ingest.md) · [AgentOps Runbook](docs/operations/runbooks/agentops.md) · [실행 근거 Runbook](docs/operations/runbooks/agentops-evidence.md) |
 | **에이전트 기록** | 작업별 에이전트 세션을 Jira 키에 연결하고, MR 본문에 세션·토큰·비용 기록을 채운다 | [scripts/agent_records/](scripts/agent_records/README.md) |
+| **AI 결과 검증** | 바뀐 backend 줄에 결함을 넣어 테스트가 잡는지 보고, PR 본문의 주장을 저장소와 대조한다 | [scripts/ai_verify/](scripts/ai_verify/README.md) · [반복된 결함](scripts/ai_verify/lessons.md) |
 | **MLflow** | Vision 모델의 실험, 지표, 모델 버전, Staging·Production 승격을 기록한다. UI는 데이터 서버 SSH 터널로 연다 | [ml/registry/](ml/registry/README.md) · [infra/README.md](infra/README.md) |
 | **Locust 부하 테스트** | 주간 목표 재조정 배치 중 회원 요청의 응답 시간을 쟀다. 쓰기 때만 잠그는 구조로 바꿔 배치 중 p95를 2,609ms에서 14ms로 낮췄다 | [scripts/load/weekly-adjust/](scripts/load/weekly-adjust/README.md) · [측정 결과](docs/design/weekly-target-adjustment.md) |
 | **관측 스택** | backend 지표·로그·추적을 Alloy로 모아 Prometheus·Loki·Tempo에 저장하고 Grafana 대시보드로 본다. Grafana는 SSH 터널로 연다 | [infra/README.md 관측 스택](infra/README.md) · [ADR-0020](docs/adr/0020-observability-and-traffic-server.md) |
@@ -219,7 +220,7 @@ flowchart LR
 | `infra/` | 실행 환경 | docker compose · nginx · 관측 스택 · 배포 스크립트 | [infra/README.md](infra/README.md) |
 | `docs/` | 문서 | 기획서 · ADR · 요구사항 · 설계 · 운영 · 협업 규칙 | [docs/README.md](docs/README.md) |
 | `convention/` | 협업 컨벤션 | Git 컨벤션 · Jira 컨벤션 · 문서 쓰기 컨벤션 | [convention/README.md](convention/README.md) |
-| `scripts/` | 저장소 공통 도구 | `jira/` Jira 업무 생성, `agent_records/` 에이전트 기록, `load/` 부하 측정, `food_catalog/` 음식 데이터 적재, `contracts/` 계약 생성 | [Jira](scripts/jira/README.md) · [에이전트 기록](scripts/agent_records/README.md) |
+| `scripts/` | 저장소 공통 도구 | `jira/` Jira 업무 생성, `agent_records/` 에이전트 기록, `load/` 부하 측정, `food_catalog/` 음식 데이터 적재, `contracts/` 계약 생성, `ai_verify/` AI 결과 검증 | [Jira](scripts/jira/README.md) · [에이전트 기록](scripts/agent_records/README.md) |
 
 ## 로컬 실행과 검증
 
@@ -240,6 +241,7 @@ Secret은 커밋하지 않고 각 디렉터리의 `.env.example`에 이름만 �
 | scripts/jira | `python -m pytest scripts/jira/tests -q` |
 | scripts/food_catalog | `python -m unittest scripts.food_catalog.test_preprocess -v` ([전처리·적재 절차](scripts/food_catalog/README.md)) |
 | scripts/agent_records | `python -m pytest scripts/agent_records/tests -q` |
+| scripts/ai_verify | `python -m pytest scripts/ai_verify/tests -q` |
 
 ## 문서
 

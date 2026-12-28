@@ -6,6 +6,7 @@ import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationJobRepository
 import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationRepository;
 import com.ssafy.kkugi.domain.workout.model.PersonalRecordRepository;
 import com.ssafy.kkugi.domain.workout.model.RoutineRepository;
+import com.ssafy.kkugi.domain.workout.model.WorkoutMemberLockRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutScheduleRepository;
 import com.ssafy.kkugi.domain.workout.model.WorkoutSessionRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class WorkoutMemberDataEraser {
 
+    private final WorkoutMemberLockRepository memberLocks;
     private final WorkoutScheduleRepository schedules;
     private final WorkoutSessionRepository sessions;
     private final RoutineRepository routines;
@@ -44,6 +46,8 @@ public class WorkoutMemberDataEraser {
         if (memberId == null) {
             throw new IllegalArgumentException("회원 ID가 필요하다");
         }
+        // 진행 중인 운동 기록 저장이 끝난 뒤에 지운다. 잠금 행이 생기기 전에 저장한 회원은 행이 없고, 그때는 기다리지 않고 지운다
+        memberLocks.findForUpdateByMemberId(memberId);
         schedules.deleteAllOwnedBy(memberId);
         // PR 행이 세션을 참조한다. 세션보다 먼저 지워야 외래 키에 막히지 않는다(S15P31E101-562 리뷰 R1 F1)
         personalRecords.deleteAllOwnedBy(memberId);
@@ -59,5 +63,6 @@ public class WorkoutMemberDataEraser {
         aiRecommendations.deleteAllOwnedBy(memberId);
         aiRoutinePassEntries.deleteAllOwnedBy(memberId);
         aiRoutinePasses.deleteAllOwnedBy(memberId);
+        memberLocks.deleteAllOwnedBy(memberId);
     }
 }

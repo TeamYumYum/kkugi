@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.ssafy.kkugi.domain.workout.model.*;
+import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
@@ -156,34 +158,38 @@ class WorkoutScheduleCompletionPersistenceTest extends WorkoutScheduleFixtures {
     void serializesDifferentUuidCompletions() throws Exception {
         var schedule = reserve();
         var content = scheduled(schedule);
-        var started = new CountDownLatch(1);
-        try (var executor = Executors.newSingleThreadExecutor()) {
-            var pending =
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            // 일정 잠금을 먼저 쥐어 두 저장이 모두 시작한 뒤에야 끝나게 한다
+            List<Future<Object>> pending =
                     tx.execute(
                             s -> {
                                 scheduleRepository
                                         .findOwnedForUpdate(schedule.getId(), OWNER)
                                         .orElseThrow();
-                                var future =
-                                        executor.submit(
-                                                () -> {
-                                                    started.countDown();
-                                                    error(
-                                                            () ->
-                                                                    sessions.store(
-                                                                            OWNER,
-                                                                            UUID.randomUUID(),
-                                                                            content),
-                                                            ErrorCode
-                                                                    .WORKOUT_SCHEDULE_ALREADY_COMPLETED);
-                                                });
-                                await(started);
-                                assertThatThrownBy(() -> future.get(200, TimeUnit.MILLISECONDS))
-                                        .isInstanceOf(TimeoutException.class);
-                                sessions.store(OWNER, UUID.randomUUID(), content);
-                                return future;
+                                Callable<Object> save =
+                                        () -> {
+                                            try {
+                                                return sessions.store(
+                                                                OWNER, UUID.randomUUID(), content)
+                                                        .status();
+                                            } catch (BusinessException e) {
+                                                return e.getErrorCode();
+                                            }
+                                        };
+                                var futures = List.of(executor.submit(save), executor.submit(save));
+                                for (var future : futures) {
+                                    assertThatThrownBy(() -> future.get(200, TimeUnit.MILLISECONDS))
+                                            .isInstanceOf(TimeoutException.class);
+                                }
+                                return futures;
                             });
-            pending.get(10, TimeUnit.SECONDS);
+            assertThat(
+                            List.of(
+                                    pending.get(0).get(10, TimeUnit.SECONDS),
+                                    pending.get(1).get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(
+                            WorkoutSessionStoreResult.Status.CREATED,
+                            ErrorCode.WORKOUT_SCHEDULE_ALREADY_COMPLETED);
         }
         assertThat(count("workout_session")).isEqualTo(1);
         assertThat(count("workout_record")).isEqualTo(1);
