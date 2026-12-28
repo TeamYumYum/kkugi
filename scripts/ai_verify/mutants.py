@@ -36,9 +36,13 @@ SLOW_TAGS = ("rewardCrash", "mealConcurrency1m")
 MYSQL_TAG = "mysql"
 # 시간 초과는 느린 환경 때문일 수도 있어 잡은 것으로 세지 않는다
 KILLED, SURVIVED, INVALID, NO_TEST, TIMEOUT = "잡음", "놓침", "컴파일 불가", "테스트 없음", "시간 초과"
+UNSURE = "판단 불가"  # 테스트가 실패했다는 증거 없이 실행기가 끝났다. JVM이 뜨지 못해도 종료 코드는 1이다
 # 결함을 넣어도 동작 검증과 상관없는 줄. 여기에 넣으면 고칠 필요 없는 경고만 늘어난다
 ARID = re.compile(r"^\s*(?:log\.|logger\.|import |package |//|\*|/\*|@(?!Transactional|Lock)|meter\w*\.|\w*[mM]etrics?\.)")
 CONTROL = re.compile(r"^\s*(?:return|throw|if|else|for|while|switch|case|try|catch|do|break|continue|yield|super|this)\b")
+
+STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
+SQL = re.compile(r"\b(?:select|update|delete|where|and|or|from|join|on|when)\b", re.IGNORECASE)
 
 
 @dataclass
@@ -57,9 +61,28 @@ def balanced(text: str) -> bool:
     return text.count("(") == text.count(")") and text.count("{") == text.count("}")
 
 
+def strip_comment(line: str) -> str:
+    """줄 끝 주석을 뗀다. 문자열 안의 `//`(URL)는 주석이 아니다."""
+    return line[: STRING.sub(lambda m: "_" * len(m[0]), line).find("//")].rstrip() if "//" in STRING.sub("", line) else line.rstrip()
+
+
+def swap(body: str, pairs: tuple) -> str | None:
+    """연산자 하나를 바꾼다. 오류 문구 안의 연산자는 바꿔도 동작이 같으므로 SQL 문자열일 때만 문자열을 본다."""
+    code = STRING.sub(lambda m: m[0] if SQL.search(m[0]) else "_" * len(m[0]), body)
+    for old, new in pairs:
+        if (at := code.find(old)) >= 0:
+            return body[:at] + new + body[at + len(old):]
+    return None
+
+
+def is_logic(line: str) -> bool:
+    """대입이나 호출이 있어 틀릴 수 있는 줄인가. 결함을 만들지 못한 줄을 셀 때 쓴다."""
+    return not ARID.match(line) and not line.strip().startswith("@") and bool(re.search(r"[^=!<>]=(?!=)|\w\(", strip_comment(line)))
+
+
 def mutate_line(line: str, previous: str) -> tuple[str, str] | None:
     """한 줄에 넣을 결함 하나. 앞의 규칙이 우선이다. 이 저장소에서 실제로 문제가 된 종류를 앞에 둔다."""
-    body = line.split("//")[0].rstrip()
+    body = strip_comment(line)
     if not body.strip() or ARID.match(line):
         return None
     if "Propagation.REQUIRES_NEW" in body:
@@ -74,12 +97,10 @@ def mutate_line(line: str, previous: str) -> tuple[str, str] | None:
     if match := re.match(r"^(\s*(?:\} else )?if \()(.*)(\) \{)$", body):
         if balanced(match[2]):
             return "조건 반전", f"{match[1]}!({match[2]}){match[3]}"
-    for old, new in ((" <= ", " < "), (" >= ", " > "), (" < ", " <= "), (" > ", " >= ")):
-        if old in body:
-            return "경계 변경", body.replace(old, new, 1)
-    for old, new in ((" && ", " || "), (" || ", " && "), (" == ", " != "), (" != ", " == ")):
-        if old in body:
-            return "논리 변경", body.replace(old, new, 1)
+    if made := swap(body, ((" <= ", " < "), (" >= ", " > "), (" < ", " <= "), (" > ", " >= "))):
+        return "경계 변경", made
+    if made := swap(body, ((" && ", " || "), (" || ", " && "), (" == ", " != "), (" != ", " == "))):
+        return "논리 변경", made
     if match := re.match(r"^(\s*return )(true|false);$", body):
         return "반환값 반전", f"{match[1]}{'false' if match[2] == 'true' else 'true'};"
     if starts and balanced(body) and not CONTROL.match(body) and re.match(r"^\s*[a-z]\w*(?:\.\w+)*\(.*\);$", body):
@@ -112,6 +133,20 @@ def changed_lines(project: Path, base: str, head: str) -> dict[str, list[int]]:
             start, count = int(match[1]), int(match[2] or 1)
             result.setdefault(path, []).extend(range(start, start + count))
     return result
+
+
+def removed_logic(project: Path, base: str, head: str) -> list[str]:
+    """새 줄 없이 지우기만 한 묶음이 있는 파일. 지운 코드에는 결함을 넣을 수 없어 따로 알린다."""
+    diff = common.git(project, "diff", "--unified=0", "--no-renames", base, head, "--", MAIN)
+    result, path, only_removed = [], "", False
+    for line in diff.splitlines():
+        if line.startswith("--- "):
+            path, only_removed = line[6:], False
+        elif match := re.match(r"^@@ -\S+ \+\d+(?:,(\d+))? @@", line):
+            only_removed = match[1] == "0"
+        elif only_removed and line.startswith("-") and (is_logic(line[1:]) or line[1:].strip().startswith("@")):
+            result.append(path)
+    return list(dict.fromkeys(result))
 
 
 def make_mutants(sources: dict[str, str], lines: dict[str, list[int]]) -> list[Mutant]:
@@ -201,7 +236,7 @@ class Backend:
         if done.returncode != 1:  # 1은 테스트 실패다. 나머지는 실행기 오류라 결함을 잡은 것으로 세지 않는다
             raise common.VerifyError(f"테스트 실행기 오류 {done.returncode}: {done.stderr[-1500:]}")
         failed = re.search(r"className = '([\w.]+)", done.stdout)
-        return KILLED, failed[1] if failed else ""
+        return (KILLED, failed[1]) if failed else (UNSURE, "")
 
     def stable(self, test: str) -> bool:
         """원래 코드에서 여러 번 돌려 늘 통과하는가. 테스트마다 한 번만 확인한다."""
@@ -240,6 +275,8 @@ def judge(backend: Backend, mutant: Mutant, sources: dict[str, str], tests: list
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         if not backend.compile(mutant.path, "\n".join(lines) + "\n", out):
+            if not backend.compile(mutant.path, sources[mutant.path], out / "original"):
+                raise common.VerifyError(f"원래 코드도 컴파일되지 않는다: {mutant.path}")
             mutant.status = INVALID
             return
         status, failed = backend.run(tests, out / "classes")
@@ -250,6 +287,8 @@ def judge(backend: Backend, mutant: Mutant, sources: dict[str, str], tests: list
                 break
             tests = [t for t in tests if t != failed]
             status, failed = backend.run(tests, out / "classes") if tests else (NO_TEST, "")
+        if status == KILLED and failed not in tests:  # 재확인하지 못한 실패는 잡은 것으로 세지 않는다
+            status = UNSURE
         mutant.status, mutant.killed_by = status, failed
     progress(f"{Path(mutant.path).name}:{mutant.line} {mutant.operator} -> {mutant.status}")
 
@@ -262,7 +301,12 @@ def execute(project: Path, base: str, head: str, java_home: Path, limit: int, jo
     candidates = make_mutants(sources, lines)
     chosen = pick(candidates, limit)
     report = {"base": base, "head": common.git(project, "rev-parse", head).strip(),
-              "candidates": len(candidates), "tested": len(chosen), "flaky": [], "mutants": []}
+              "candidates": len(candidates), "tested": len(chosen), "flaky": [], "mutants": [],
+              "removed": removed_logic(project, base, head)}
+    logic = {path: sum(is_logic(sources[path].splitlines()[n - 1]) for n in numbers) for path, numbers in lines.items()}
+    report["logic"] = sum(logic.values())
+    # 틀릴 수 있는 줄을 바꿨는데 결함을 하나도 넣지 못한 파일
+    report["blind"] = sorted(path for path, count in logic.items() if count and path not in {m.path for m in chosen})
     if not chosen:
         return report
     started = time.monotonic()
@@ -302,17 +346,24 @@ def execute(project: Path, base: str, head: str, java_home: Path, limit: int, jo
     report["flaky"] += sorted(test for test, stable in backend.controls.items() if not stable)
     report["seconds"] = round(time.monotonic() - started)
     report["mutants"] = [asdict(m) for m in chosen]
+    valid = {m.path for m in chosen if m.status != INVALID}
+    report["blind"] = sorted(path for path, count in logic.items() if count and path not in valid)
     return report
 
 
 def markdown(report: dict) -> str:
     count = lambda *statuses: sum(m["status"] in statuses for m in report["mutants"])  # noqa: E731
     valid = len(report["mutants"]) - count(INVALID)
-    lines = [f"- 넣은 결함: {valid}개 (바뀐 줄에서 만들 수 있는 결함 {report['candidates']}개 중)",
+    lines = [f"- 넣은 결함: {valid}개 (만들 수 있는 결함 {report['candidates']}개, 대입이나 호출이 있는 바뀐 줄 {report['logic']}줄)",
              f"- 테스트가 잡은 결함: {count(KILLED)}개",
              f"- 테스트가 놓친 결함: {count(SURVIVED, NO_TEST)}개"]
-    if count(TIMEOUT):
-        lines.append(f"- 시간 초과로 판단하지 못한 결함: {count(TIMEOUT)}개")
+    if count(INVALID):
+        lines.append(f"- 컴파일되지 않아 뺀 결함: {count(INVALID)}개")
+    if count(TIMEOUT, UNSURE):
+        lines.append(f"- 시간 초과나 실행기 오류로 판단하지 못한 결함: {count(TIMEOUT, UNSURE)}개")
+    for key, label in (("blind", "결함을 넣지 못한 파일"), ("removed", "코드를 지우기만 한 곳이 있는 파일")):
+        if report[key]:
+            lines.append(f"- {label}: {', '.join(f'`{Path(path).name}`' for path in report[key])}")
     if report["flaky"]:
         names = ", ".join(f"`{test.rsplit('.')[-1]}`" for test in report["flaky"])
         lines.append(f"- 간헐 실패라 근거로 쓰지 않은 테스트: {names}")

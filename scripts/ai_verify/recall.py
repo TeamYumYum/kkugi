@@ -21,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 
 SEVERITIES = ("높음", "중간", "낮음", "참고")
+# `R2 N1`, `R2 참고`처럼 번호 표기가 다른 칸도 있어 collect.py보다 넓게 본다
+MARK = {n: re.compile(rf"(?<![A-Za-z0-9])R{n}(?!\d)") for n in (1, 2)}
 VALID = ("채택", "후속")  # 기각과 판단 필요는 결함으로 확정되지 않았다
 
 
@@ -47,7 +49,8 @@ def rows(text: str, collect) -> list[tuple[str, bool, bool]]:
                 first, second = collect._found(cells[pair[0]]), collect._found(cells[pair[1]])
             else:
                 cell = cells[header.index("발견")]
-                first, second = bool(collect.FIRST_SESSION.search(cell)), bool(collect.SECOND_SESSION.search(cell))
+                first, second = bool(MARK[1].search(cell) or collect.FIRST_SESSION.search(cell)), \
+                    bool(MARK[2].search(cell) or collect.SECOND_SESSION.search(cell))
             if first or second:
                 found.append((severity, first, second))
         return found
@@ -71,16 +74,16 @@ def main(argv: list[str] | None = None) -> int:
     for path in sorted((Path(args[0]) if args else project / "docs/reviews").glob("*.md")):
         text = path.read_text(encoding="utf-8")
         if not all(re.search(rf"\b{session}\b", text) for session in ("R1", "R2")):
-            continue  # 한 세션 리뷰. 한쪽만 결함을 찾은 파일을 빼면 겹침이 부풀려지므로 결과가 아니라 표기로 고른다
+            continue
         found = rows(text, collect)
-        files += 1
+        files += bool(found)  # 템플릿 문구에만 R1과 R2가 나오는 한 세션 리뷰를 세지 않는다
         for severity, first, second in found:
-            for key in (severity, "전체"):
+            for key in (severity, "전체", *(["참고 제외"] if severity != "참고" else [])):
                 counts.setdefault(key, Counter())[(first, second)] += 1
-    print(f"두 세션 리뷰 {files}건\n")
+    print(f"확정된 결함이 있는 두 세션 리뷰 {files}건\n")
     print("| 심각도 | 확정 결함 | 둘 다 찾음 | R1이 찾은 비율 | R2가 찾은 비율 | 둘을 합친 비율(추정) | 둘 다 놓침(추정) |")
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for key in ("전체", *SEVERITIES):
+    for key in ("전체", "참고 제외", *SEVERITIES):
         if c := counts.get(key):
             e = estimate(c[True, True], c[True, False], c[False, True])
             print(f"| {key} | {e['union']} | {e['both']} | {e['r1']:.0%} | {e['r2']:.0%} | {e['pair']:.0%} | {e['total'] - e['union']:.0f} |")

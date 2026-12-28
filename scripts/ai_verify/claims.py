@@ -25,23 +25,33 @@ import common  # noqa: E402
 
 FALSE, UNKNOWN = "틀림", "확인 불가"
 CODE = re.compile(r"`([^`\n]+)`")
-TEST_CLASS = re.compile(r"^\*?([A-Z][A-Za-z0-9]*[a-z0-9](?:Test|Tests|IT))(?:[.#](\w+))?$")
+# 패키지, 확장자, 줄 번호, 괄호를 붙여 적어도 같은 테스트로 본다
+TEST_CLASS = re.compile(
+    r"^\*?(?:[a-z]\w*\.)*([A-Z][A-Za-z0-9]*[a-z0-9](?:Test|Tests|IT))(?:\.(?:java|kt)(?::\d+)?|[.#](\w+)(?:\(\))?)?$"
+)
 PY_TEST = re.compile(r"^test_\w+$")
 SHA = re.compile(r"^(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}$")
-FILE_PATH = re.compile(r"^(?!.*\.\.\.)[\w.@-]+(?:/[\w.@-]+)+\.(?:java|kt|kts|py|ts|tsx|js|json|md|ya?ml|sql|gradle|sh)$")
+FILE_PATH = re.compile(
+    r"^(?!.*\.\.\.)((?:[\w.@-]+/)+[\w.@-]+\.(?:java|kt|kts|py|ts|tsx|js|json|md|ya?ml|sql|gradle|sh)"
+    r"|[\w-]+\.(?:java|kt|tsx?|sql))(?::\d+(?:-\d+)?)?$"
+)
 IGNORED_PATHS = ("plans/",)  # 커밋하지 않는 파일
-TEST_COUNT = re.compile(r"(?:`test`|전체 테스트)(?:에서|는|가)?\s*(?:[\d,]+건\s*(?:->|→)\s*)?([\d,]+)건")
+TEST_COUNT = re.compile(
+    r"(`test`|`mysqlTest`|전체 테스트|테스트)(?:에서|는|가)?\s*(?:[\d,]+건\s*(?:->|→)\s*)?([\d,]+)건(?!\S*\s*(?:더|추가|늘|새로|고|바꾸|지우|실패))"
+)
 REVIEW_COUNT = re.compile(
     r"리뷰 발견:\s*(\d+)\s*\(채택 (\d+) · 기각 (\d+) · 후속 (\d+) · 판단 필요 (\d+)\)"
 )
 REVIEW_FILE = re.compile(r"^docs/reviews/[^/]+\.md$")
-NOT_DONE = re.compile(r"^(?:미실시|미수행|하지 않음|안 함)")
+NOT_DONE = re.compile(r"^(?:미실시|미수행|실시하지|수행하지|하지 않|안 함)")
+EMPTY = re.compile(r"^(?:해당 )?없음|^-?$")
+MUST_FILL = ("리뷰 세션 모델", "읽은 기준 문서")  # 리뷰를 했다면 비울 수 없는 칸
 CONTRACT_SAME = re.compile(r"`?contracts/openapi\.json`?[은는이가]? 바뀌지 않")
 # (영향 범위 항목, 그 항목이 필요한 변경 경로)
 IMPACT = (
     ("API 계약", re.compile(r"^contracts/.+\.json$")),
     ("DB Schema", re.compile(r"/db/migration/")),
-    ("CI/CD", re.compile(r"^(?:\.gitlab-ci\.yml|\.github/workflows/)")),
+    ("CI/CD", re.compile(r"^(?:\.gitlab-ci\.yml|\.github/workflows/|infra/(?!.*\.md$))")),
 )
 
 
@@ -74,8 +84,16 @@ class Snapshot:
     def has_path(self, path: str) -> bool:
         return any(f == path or f.endswith("/" + path) for f in (*self.files, *self.old_files))
 
-    def test_files(self, name: str) -> list[str]:
-        return [f for f in self.files if re.search(rf"(?:^|/){re.escape(name)}\.(?:java|kt|tsx?)$", f)]
+    def is_ignored(self, path: str) -> bool:
+        """빌드 산출물처럼 커밋하지 않는 경로인가."""
+        return bool(common.git(self.project, "check-ignore", path, check=False))
+
+    def is_annotation(self, name: str) -> bool:
+        """`SpringBootTest`처럼 이름이 Test로 끝나는 프레임워크 애너테이션인가."""
+        return bool(common.git(self.project, "grep", "-lw", f"@{name}", self.head, "--", "*.java", "*.kt", check=False))
+
+    def test_files(self, name: str, old: bool = False) -> list[str]:
+        return [f for f in (self.old_files if old else self.files) if re.search(rf"(?:^|/){re.escape(name)}\.(?:java|kt|tsx?)$", f)]
 
     def is_commit(self, sha: str) -> bool:
         return bool(common.git(self.project, "rev-parse", "--verify", "-q", sha + "^{commit}", check=False))
@@ -83,6 +101,13 @@ class Snapshot:
     def has_python_test(self, name: str) -> bool:
         out = common.git(self.project, "grep", "-l", f"def {name}(", self.head, "--", "*.py", check=False)
         return bool(out.strip())
+
+
+def declares(text: str, name: str) -> bool:
+    """메서드나 `@Nested` 클래스를 선언하는가. 호출만 하는 이름은 세지 않는다."""
+    name = re.escape(name)
+    return bool(re.search(rf"\b(?:void|class|record|interface|fun)\s+`?{name}\b", text)
+                or re.search(rf"@TestFactory[^;{{]*\b{name}\s*\(", text))
 
 
 def check_references(body: str, snap: Snapshot) -> list[Finding]:
@@ -95,9 +120,11 @@ def check_references(body: str, snap: Snapshot) -> list[Finding]:
             files = snap.test_files(name)
             if token.startswith("*"):  # `*RecordBadgeAwardMysqlIT` 같은 Gradle 필터
                 files = files or [f for f in snap.files if f.endswith(f"{name}.java")]
+            if not files and (snap.test_files(name, old=True) or snap.is_annotation(name)):
+                continue  # 이 PR에서 지운 테스트를 적은 것이다. 지운 사실은 gate가 이유로 센다
             if not files:
                 out.append(Finding("test-exists", FALSE, f"본문의 테스트 `{name}`이 head에 없다"))
-            elif method and not any(re.search(rf"\b{re.escape(method)}\s*\(", snap.read(f)) for f in files):
+            elif method and not any(declares(snap.read(f), method) for f in files):
                 out.append(Finding("test-exists", FALSE, f"`{name}`에 메서드 `{method}`가 없다"))
         elif PY_TEST.match(token):
             if not snap.has_python_test(token):
@@ -105,8 +132,8 @@ def check_references(body: str, snap: Snapshot) -> list[Finding]:
         elif SHA.match(token):
             if not snap.is_commit(token):  # squash 전 커밋은 사라질 수 있어 틀렸다고 단정하지 않는다
                 out.append(Finding("commit-exists", UNKNOWN, f"커밋 `{token}`을 찾을 수 없다"))
-        elif FILE_PATH.match(token) and not token.startswith(IGNORED_PATHS):
-            if not snap.has_path(token):
+        elif (match := FILE_PATH.match(token)) and not token.startswith(IGNORED_PATHS):
+            if not snap.has_path(match[1]) and not snap.is_ignored(match[1]):
                 out.append(Finding("path-exists", FALSE, f"본문의 파일 `{token}`이 head와 base에 없다"))
     return out
 
@@ -115,40 +142,62 @@ def check_review(sections: dict, tier: str | None, snap: Snapshot, lint, collect
     lines = sections.get("리뷰 결과", [])
     out = []
     reviews = [f for f in snap.changed if REVIEW_FILE.match(f) and f in snap.files]
-    if tier == "strict":
-        if not reviews and snap.requires_review_file():
-            out.append(Finding("review-exists", FALSE, "엄격 판정인데 이 PR에 커밋한 `docs/reviews/` 파일이 없다"))
-        undone = [r[0] for r in lint.table_rows(lines) if len(r) > 1 and NOT_DONE.match(r[1])]
-        if undone:
-            out.append(Finding("review-done", FALSE, f"엄격 판정인데 리뷰 측정 칸이 미실시다: {', '.join(undone)}"))
-    if (match := REVIEW_COUNT.search("\n".join(lines))) and len(reviews) == 1:
-        claimed = tuple(int(n) for n in match.groups())
-        summary, errors = collect.summarize_review(snap.read(reviews[0]))
+    if tier == "strict" and not reviews and snap.requires_review_file():
+        out.append(Finding("review-exists", FALSE, "엄격 판정인데 이 PR에 커밋한 `docs/reviews/` 파일이 없다"))
+    cells = [(row[0], row[1].strip("*_` ")) for row in lint.table_rows(lines) if len(row) > 1]
+    undone = [name for name, value in cells
+              if NOT_DONE.match(value) or (name.startswith(MUST_FILL) and EMPTY.match(value))]
+    if undone:  # 엄격이 아니면 리뷰 칸을 요구하지 않으므로 거짓이라고 하지 않고 확인하지 못했다고 적는다
+        out.append(Finding("review-done", FALSE if tier == "strict" else UNKNOWN,
+                           f"{lint.TIER_LABELS.get(tier, '')} 판정인데 리뷰 측정 칸이 미실시다: {', '.join(undone)}"))
+    actuals = []
+    for path in reviews:
+        summary, errors = collect.summarize_review(snap.read(path))
         if summary is None or errors:
-            out.append(Finding("review-count", UNKNOWN, f"`{reviews[0]}`의 처리 표를 읽지 못했다"))
-        else:
-            actual = tuple(summary[k] for k in ("findings", "adopted", "rejected", "followup", "pending"))
-            if claimed != actual:
-                out.append(Finding("review-count", FALSE, f"리뷰 수가 본문 {claimed}, 리뷰 파일 {actual}로 다르다"))
+            out.append(Finding("review-count", UNKNOWN, f"`{path}`의 처리 표를 읽지 못했다"))
+            continue
+        actuals.append(tuple(summary[k] for k in ("findings", "adopted", "rejected", "followup", "pending")))
+        if summary["pending"]:
+            out.append(Finding("review-pending", UNKNOWN, f"`{path}`에 판단이 필요한 지적 {summary['pending']}건이 남았다"))
+    if match := REVIEW_COUNT.search("\n".join(lines)):
+        claimed = tuple(int(n) for n in match.groups())
+        if len(reviews) != 1:
+            out.append(Finding("review-count", UNKNOWN, f"리뷰 수를 대조할 리뷰 파일이 하나가 아니라 {len(reviews)}개다"))
+        elif actuals and claimed != actuals[0]:
+            out.append(Finding("review-count", FALSE, f"리뷰 수가 본문 {claimed}, 리뷰 파일 {actuals[0]}로 다르다"))
     return out
 
 
-def junit_count(directory: Path) -> int | None:
+def junit_totals(directory: Path) -> tuple[int, int] | None:
+    """(실행한 테스트 수, 실패와 오류 수). 결과 파일이 없으면 None."""
+    total = failed = 0
     reports = sorted(directory.glob("TEST-*.xml"))
-    return sum(int(ET.parse(r).getroot().get("tests", 0)) for r in reports) if reports else None
+    for report in reports:
+        try:
+            suite = ET.parse(report).getroot()
+        except ET.ParseError as exc:
+            raise common.VerifyError(f"{report.name}을 읽지 못했다: {exc}") from exc
+        total += int(suite.get("tests", 0))
+        failed += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+    return (total, failed) if reports else None
 
 
 def check_test_count(body: str, junit: Path | None) -> list[Finding]:
-    match = TEST_COUNT.search(body)
-    if not match:
-        return []
-    claimed = int(match.group(1).replace(",", ""))
-    actual = junit_count(junit) if junit else None
-    if actual is None:
-        return [Finding("test-count", UNKNOWN, f"테스트 {claimed}건 주장을 대조할 JUnit 결과가 없다")]
-    if claimed != actual:
-        return [Finding("test-count", FALSE, f"테스트가 본문 {claimed}건, 실제 {actual}건으로 다르다")]
-    return []
+    out = []
+    totals = junit_totals(junit) if junit else None
+    for match in TEST_COUNT.finditer(body):
+        name, claimed = match[1], int(match[2].replace(",", ""))
+        # mysqlTest 결과는 Gradle이 test 옆 디렉터리에 둔다
+        actual = junit_totals(junit.parent / "mysqlTest") if name == "`mysqlTest`" and junit else totals
+        if actual is None:
+            out.append(Finding("test-count", UNKNOWN, f"{name} {claimed}건 주장을 대조할 JUnit 결과가 없다"))
+        elif claimed != actual[0] and name == "테스트":  # 어느 실행의 건수인지 적지 않아 틀렸다고 단정하지 못한다
+            out.append(Finding("test-count", UNKNOWN, f"테스트 {claimed}건이 어느 실행의 건수인지 알 수 없다. 실제는 {actual[0]}건이다"))
+        elif claimed != actual[0]:
+            out.append(Finding("test-count", FALSE, f"{name}가 본문 {claimed}건, 실제 {actual[0]}건으로 다르다"))
+        elif actual[1] and "실패" not in body:
+            out.append(Finding("test-failed", FALSE, f"{name} 가운데 {actual[1]}건이 실패했는데 본문에 없다"))
+    return list(dict.fromkeys(out))
 
 
 def check_scope(body: str, sections: dict, snap: Snapshot) -> list[Finding]:
@@ -159,7 +208,7 @@ def check_scope(body: str, sections: dict, snap: Snapshot) -> list[Finding]:
     for label, pattern in IMPACT:
         touched = [f for f in snap.changed if pattern.search(f)]
         row = next((line for line in impact if label in line and re.match(r"^\s*[-*+]\s+\[", line)), None)
-        if touched and row and re.match(r"^\s*[-*+]\s+\[ \]", row):
+        if touched and impact and not (row and re.match(r"^\s*[-*+]\s+\[[xX]\]", row)):
             out.append(Finding("scope", FALSE, f"`{touched[0]}`을 바꿨는데 영향 범위 '{label}'에 체크가 없다"))
     return out
 

@@ -107,6 +107,97 @@
       "rules": [
         "review-exists"
       ]
+    },
+    {
+      "name": "거짓 경고였던 것: 확장자를 붙인 테스트",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.java`를 더했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": []
+    },
+    {
+      "name": "거짓 경고였던 것: Nested 클래스",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.WhenEmpty`를 더했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": []
+    },
+    {
+      "name": "거짓 경고였던 것: 이 PR에서 지운 테스트",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `OldTest`를 지웠다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": []
+    },
+    {
+      "name": "거짓 경고였던 것: 프레임워크 애너테이션",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `SpringBootTest`를 쓴다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": []
+    },
+    {
+      "name": "거짓 경고였던 것: 빌드 산출물",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `web/dist/app.js`를 만든다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": []
+    },
+    {
+      "name": "괄호를 붙인 메서드",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.saves()`를 더했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": []
+    },
+    {
+      "name": "호출만 하는 이름",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.verify`로 확인했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "test-exists"
+      ]
+    },
+    {
+      "name": "괄호를 붙인 없는 메서드",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.nope()`로 확인했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "test-exists"
+      ]
+    },
+    {
+      "name": "패키지를 붙인 없는 테스트",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `com.ssafy.kkugi.NopeTest`로 확인했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "test-exists"
+      ]
+    },
+    {
+      "name": "디렉터리 없이 적은 없는 파일",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `None.java`를 고쳤다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "path-exists"
+      ]
+    },
+    {
+      "name": "줄 번호를 붙인 없는 파일",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `backend/src/None.java:12`를 고쳤다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "path-exists"
+      ]
+    },
+    {
+      "name": "강조한 미실시",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.saves`를 더했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 리뷰 세션 모델 | **미실시** |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "review-done"
+      ]
+    },
+    {
+      "name": "리뷰 세션 모델이 없음",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.saves`를 더했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 리뷰 세션 모델 | 없음 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "review-done"
+      ]
+    },
+    {
+      "name": "다른 칸의 없음은 정상",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.saves`를 더했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 열린 조건부 관점 | 없음 |\n\n## 영향 범위\n\n- [x] API 계약\n- [x] DB Schema 또는 migration\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": []
+    },
+    {
+      "name": "바꾼 항목이 영향 범위에 없음",
+      "body": "## 판정\n\n- strict: 근거\n\n## 변경 내용\n\n- `FooTest.saves`를 더했다\n\n## 리뷰 결과\n\n- 리뷰 발견: 2 (채택 1 · 기각 1 · 후속 0 · 판단 필요 0)\n\n| 항목 | 값 |\n| --- | --- |\n| 읽은 기준 문서 절 수 | 3 |\n\n## 영향 범위\n\n- [x] 해당 없음\n- [ ] CI/CD 또는 배포 설정\n",
+      "rules": [
+        "scope"
+      ]
     }
   ],
   "mutants": [
@@ -200,6 +291,28 @@
     {
       "line": "                member.complete(now);",
       "previous": "        foo(",
+      "expect": null
+    },
+    {
+      "line": "        throw new IllegalArgumentException(\"size must be >= 1\");",
+      "expect": null
+    },
+    {
+      "line": "            \"select m from Meal m where m.at < :to\"",
+      "expect": [
+        "경계 변경",
+        "\"select m from Meal m where m.at <= :to\""
+      ]
+    },
+    {
+      "line": "        return url.equals(\"https://a.b\") && ok;",
+      "expect": [
+        "논리 변경",
+        "return url.equals(\"https://a.b\") || ok;"
+      ]
+    },
+    {
+      "line": "        return a; // a && b",
       "expect": null
     }
   ]

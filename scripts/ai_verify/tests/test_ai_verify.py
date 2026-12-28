@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -35,19 +36,23 @@ def repo(tmp_path_factory):
     """하네스 규칙은 이 저장소 것을 쓰고, 변경은 작은 가짜 PR로 만든다."""
     path = tmp_path_factory.mktemp("repo")
     for name in ("harness.json", "AGENTS.md", ".harness/mr-lint/mr_lint.py", ".claude/hooks/harness_common.py",
-                 ".harness/metrics"):
+                 ".harness/metrics", ".gitignore"):
         source, target = ROOT / name, path / name
         for file in source.glob("*.py") if source.is_dir() else [source]:
             to = target / file.name if source.is_dir() else target
             to.parent.mkdir(parents=True, exist_ok=True)
             to.write_bytes(file.read_bytes())
+    old = path / "backend/src/test/java/com/ssafy/kkugi/OldTest.java"
+    old.parent.mkdir(parents=True)
+    old.write_text("@SpringBootTest class OldTest { @Test void a() { assertThat(1); } }\n", encoding="utf-8")
+    (path / ".gitignore").write_text("dist/\n", encoding="utf-8")
     git(path, "init", "-q", "-b", "main")
     git(path, "add", "-A")
     git(path, "commit", "-qm", "base")
     git(path, "tag", "base")
     for name, text in {
         "backend/src/main/java/com/ssafy/kkugi/domain/meal/application/Foo.java": "class Foo {}\n",
-        "backend/src/test/java/com/ssafy/kkugi/FooTest.java": "class FooTest { void saves() {} }\n",
+        "backend/src/test/java/com/ssafy/kkugi/FooTest.java": "@SpringBootTest class FooTest { void saves() { verify(a); } class WhenEmpty {} }\n",
         "backend/src/main/resources/db/migration/V1__x.sql": "select 1;\n",
         "contracts/openapi.json": "{}\n",
         "docs/reviews/S15P31E101-1.md": REVIEW,
@@ -60,6 +65,16 @@ def repo(tmp_path_factory):
     git(path, "rm", "-q", "docs/reviews/S15P31E101-1.md")
     git(path, "commit", "-qm", "no review")
     git(path, "tag", "without-review")
+    git(path, "checkout", "-q", "base")
+    git(path, "rm", "-q", "backend/src/test/java/com/ssafy/kkugi/OldTest.java")
+    git(path, "commit", "-qm", "delete test")
+    git(path, "tag", "deleted-test")
+    git(path, "checkout", "-q", "base")
+    (path / "web/src").mkdir(parents=True)
+    (path / "web/src/a.ts").write_text("export const a = 1;\n", encoding="utf-8")
+    git(path, "add", "-A")
+    git(path, "commit", "-qm", "web only")
+    git(path, "tag", "web-only")
     return path
 
 
@@ -82,11 +97,26 @@ def test_condition_that_only_logs_is_skipped():
     assert [len(m) for m in made] == [0, 1]
 
 
-def test_test_count_uses_junit(tmp_path):
-    (tmp_path / "TEST-a.xml").write_text('<testsuite tests="7"/>')
-    assert claims.check_test_count("- 결과: `test` 5건 -> 7건", tmp_path) == []
-    assert claims.check_test_count("- 결과: `test` 8건이 통과", tmp_path)[0].level == claims.FALSE
-    assert claims.check_test_count("- 결과: `test` 8건이 통과", None)[0].level == claims.UNKNOWN
+def junit(path, **counts):
+    path.mkdir(exist_ok=True)
+    (path / "TEST-a.xml").write_text("<testsuite " + " ".join(f'{k}="{v}"' for k, v in counts.items()) + "/>")
+    return path
+
+
+@pytest.mark.parametrize("text, counts, levels", [
+    ("`test` 5건 -> 7건", {"tests": 7}, []),
+    ("`test` 8건이 통과", {"tests": 7}, [claims.FALSE]),
+    ("`test` 8건이 통과", None, [claims.UNKNOWN]),
+    ("`test` 3건을 더했다. 전체 테스트 7건 통과", {"tests": 7}, []),
+    ("`test` 7건 통과. 전체 테스트 9999건 통과", {"tests": 7}, [claims.FALSE]),
+    ("backend 테스트 2,275건 통과", {"tests": 7}, [claims.UNKNOWN]),
+    ("`mysqlTest` 60건 통과", {"tests": 7}, [claims.UNKNOWN]),
+    ("`test` 7건이 모두 통과", {"tests": 7, "failures": 5, "errors": 1}, [claims.FALSE]),
+    ("`test` 7건 중 1건 실패", {"tests": 7, "failures": 1}, []),
+])
+def test_test_count_uses_junit(tmp_path, text, counts, levels):
+    found = claims.check_test_count(text, junit(tmp_path / "test", **counts) if counts else None)
+    assert [f.level for f in found] == levels
 
 
 def test_pick_spreads_over_files():
@@ -101,22 +131,90 @@ def test_recall_estimate():
     assert result["total"] == pytest.approx(13 * 11 / 7 - 1)
 
 
-def report(*statuses, candidates=None):
-    return {"tested": len(statuses), "candidates": candidates or len(statuses), "mutants": [{"status": s} for s in statuses]}
+def report(*statuses, candidates=None, blind=(), removed=()):
+    return {"tested": len(statuses), "candidates": candidates or len(statuses), "blind": list(blind),
+            "removed": list(removed), "mutants": [{"status": s} for s in statuses]}
+
+
+CLEAN = gate.Facts(tier="standard", lines=10, paths=[mutants.MAIN + "A.java"], review=True, junit=(7, 0),
+                   mutation=report(mutants.KILLED))
 
 
 @pytest.mark.parametrize("changes", [
-    {"tier": "strict"}, {"protected": 1}, {"lines": 401}, {"mutation": None}, {"junit": False},
+    {"tier": "strict"}, {"protected": 1}, {"lines": 401}, {"mutation": None}, {"junit": None}, {"junit": (0, 0)},
+    {"junit": (7, 1)}, {"review": False}, {"weakened": 1}, {"form": ["`## 검증` 절이 없다."]},
+    {"paths": ["web/src/a.ts"]}, {"paths": ["ai/app/x.py"]}, {"paths": ["scripts/ai_verify/README.md"]},
+    {"paths": [mutants.TEST + "ATest.java"], "tier": "lite", "junit": None},
     {"mutation": report(mutants.KILLED, mutants.SURVIVED)}, {"mutation": report(mutants.NO_TEST)},
     {"mutation": report(mutants.KILLED, candidates=9)}, {"mutation": report()},
-    {"mutation": report(mutants.KILLED, mutants.TIMEOUT)},
+    {"mutation": report(mutants.INVALID, mutants.INVALID)},
+    {"mutation": report(mutants.KILLED, mutants.TIMEOUT)}, {"mutation": report(mutants.KILLED, mutants.UNSURE)},
+    {"mutation": report(mutants.KILLED, blind=["B.java"])}, {"mutation": report(mutants.KILLED, removed=["B.java"])},
     {"findings": [claims.Finding("test-count", claims.UNKNOWN, "대조하지 못했다")]},
 ])
 def test_anything_unverified_needs_a_person(changes):
-    clean = dict(tier="standard", protected=0, lines=10, findings=[], mutation=report(mutants.KILLED),
-                 backend_changed=True, junit=True)
-    assert gate.decide(**clean) == []
-    assert gate.decide(**{**clean, **changes})
+    assert gate.decide(CLEAN) == []
+    assert gate.decide(replace(CLEAN, **changes))
+
+
+def test_documents_alone_can_be_a_candidate():
+    assert gate.decide(gate.Facts(tier="lite", lines=10, paths=["docs/a.md"])) == []
+
+
+@pytest.mark.parametrize("head, expect", [("deleted-test", "기존 테스트의 검증"), ("web-only", "확인하지 못하는 파일"),
+                                          ("web-only", "[형식]")])
+def test_evaluate_reads_the_repository(repo, head, expect):
+    result = gate.evaluate(repo, "", "base", head, None, None)
+    assert not result["candidate"]
+    assert any(expect in reason for reason in result["reasons"])
+
+
+def test_gate_input_errors(repo, tmp_path, monkeypatch):
+    monkeypatch.chdir(repo)
+    body, bad = tmp_path / "body.md", tmp_path / "m.json"
+    body.write_text("", encoding="utf-8")
+    bad.write_text("{}", encoding="utf-8")
+    (tmp_path / "TEST-a.xml").write_text("<broken")
+    base = ["--body-file", str(body), "--base", "base", "--head", "web-only"]
+    assert gate.main(["--body-file", str(body), "--base", "nope"]) == 2
+    assert gate.main([*base, "--mutants", str(bad)]) == 2
+    assert gate.main([*base, "--junit", str(tmp_path)]) == 2
+
+
+def test_mutation_report_of_another_commit_is_rejected(repo):
+    with pytest.raises(gate.common.VerifyError):
+        gate.evaluate(repo, "", "base", "web-only", None, {**report(mutants.KILLED), "head": "x", "base": "y"})
+
+
+def test_removed_code_is_reported(tmp_path):
+    path = tmp_path / (mutants.MAIN + "A.java")
+    path.parent.mkdir(parents=True)
+    git(tmp_path, "init", "-q")
+    for tag, text in (("a", "class A {\n    @Transactional\n    void a() {\n        save(1);\n    }\n}\n"),
+                      ("b", "class A {\n    void a() {\n        save(2);\n    }\n}\n")):
+        path.write_text(text, encoding="utf-8")
+        git(tmp_path, "add", "-A")
+        git(tmp_path, "commit", "-qm", tag)
+        git(tmp_path, "tag", tag)
+    assert mutants.removed_logic(tmp_path, "a", "b") == [mutants.MAIN + "A.java"]
+    assert mutants.changed_lines(tmp_path, "a", "b") == {mutants.MAIN + "A.java": [3]}
+
+
+@pytest.mark.parametrize("stdout, code, expect", [
+    ("", 0, (mutants.SURVIVED, "")),
+    ("MethodSource [className = 'a.FooTest', methodName", 1, (mutants.KILLED, "a.FooTest")),
+    ("Error: Could not find or load main class", 1, (mutants.UNSURE, "")),
+])
+def test_runner_that_did_not_start_is_not_a_kill(tmp_path, stdout, code, expect):
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "bin").mkdir()
+    java = tmp_path / "bin/java"
+    java.write_text(f'#!/bin/sh\necho "{stdout}"\nexit {code}\n')
+    java.chmod(0o755)
+    backend = FakeBackend(True)
+    backend.root, backend.java, backend.timeout = tmp_path, tmp_path / "bin", 30
+    backend.env, backend.paths = None, {"runtime": []}
+    assert mutants.Backend.run(backend, ["a.FooTest"]) == expect
 
 
 class FakeBackend(mutants.Backend):
