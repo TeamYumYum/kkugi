@@ -56,7 +56,7 @@ public abstract class PaymentFixtures {
 
     @BeforeEach
     @AfterEach
-    void clearPayments() {
+    protected void clearPayments() {
         EventExecutorIdle.waitFor(eventExecutor);
         TOSS.reset();
         TOSS.stall(1_500);

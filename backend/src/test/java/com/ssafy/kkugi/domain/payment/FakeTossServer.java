@@ -17,13 +17,16 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 고장을 일부러 내는 토스페이먼츠 대역(ADR-0038). 실제 HTTP로 답하므로 {@code TossPaymentGateway}의 시간 제한과 오류 분류까지 함께 시험한다.
@@ -42,6 +45,8 @@ public class FakeTossServer implements AutoCloseable {
         APPROVE_THEN_DROP,
         /** 승인한 뒤 클라이언트의 시간 제한보다 늦게 답한다. */
         APPROVE_THEN_STALL,
+        /** 클라이언트가 시간 제한으로 포기한 뒤에야 승인한다. */
+        APPROVE_LATE,
         /** 승인한 뒤 500으로 답한다. */
         APPROVE_THEN_500,
         /** 승인하지 않고 연결을 끊는다. */
@@ -52,6 +57,7 @@ public class FakeTossServer implements AutoCloseable {
         REJECT
     }
 
+    private static final String AUTHORIZATION = "Basic dGVzdF9za191bml0Og==";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
@@ -66,6 +72,7 @@ public class FakeTossServer implements AutoCloseable {
     private volatile long latencyMillis;
     private volatile long stallMillis = 3_000;
     private volatile boolean lookupDown;
+    private volatile double followUpDropRate;
 
     public FakeTossServer() {
         try {
@@ -96,6 +103,7 @@ public class FakeTossServer implements AutoCloseable {
         beforeApproval = orderId -> {};
         latencyMillis = 0;
         lookupDown = false;
+        followUpDropRate = 0;
     }
 
     /** 주문번호마다 낼 고장을 정한다. 승인 요청이 올 때마다 부른다. */
@@ -114,6 +122,11 @@ public class FakeTossServer implements AutoCloseable {
 
     public void lookupDown(boolean value) {
         lookupDown = value;
+    }
+
+    /** 조회와 취소 요청이 처리되지 않고 끊기는 비율. */
+    public void followUpDropRate(double value) {
+        followUpDropRate = value;
     }
 
     /** 승인 요청을 받고 승인하기 전에 부른다. */
@@ -193,6 +206,19 @@ public class FakeTossServer implements AutoCloseable {
                 .toList();
     }
 
+    /** 승인했고 취소하지 않은 거래의 주문번호. 지금 결제사가 쥔 돈이다. */
+    public List<String> heldApprovals() {
+        Set<String> canceled =
+                transactions.stream()
+                        .filter(t -> t.status.equals("CANCELED"))
+                        .map(Transaction::paymentKey)
+                        .collect(Collectors.toSet());
+        return transactions.stream()
+                .filter(t -> t.status.equals("DONE") && !canceled.contains(t.paymentKey))
+                .map(Transaction::orderId)
+                .toList();
+    }
+
     public int confirmRequests() {
         return confirmRequests.get();
     }
@@ -209,6 +235,9 @@ public class FakeTossServer implements AutoCloseable {
             exchange.close();
             return;
         }
+        if (fault == Fault.APPROVE_LATE) {
+            sleep(stallMillis);
+        }
         if (fault == Fault.ERROR_500) {
             send(exchange, error(500, "FAILED_INTERNAL_SYSTEM_PROCESSING"));
             return;
@@ -219,7 +248,7 @@ public class FakeTossServer implements AutoCloseable {
                         : idempotent.computeIfAbsent(idempotencyKey, key -> decide(body, fault));
         afterApproval.accept(orderId);
         switch (fault) {
-            case APPROVE_THEN_DROP -> exchange.close();
+            case APPROVE_THEN_DROP, APPROVE_LATE -> exchange.close();
             case APPROVE_THEN_500 ->
                     send(exchange, error(500, "FAILED_PAYMENT_INTERNAL_SYSTEM_PROCESSING"));
             case APPROVE_THEN_STALL -> {
@@ -274,13 +303,23 @@ public class FakeTossServer implements AutoCloseable {
             send(exchange, error(500, "FAILED_INTERNAL_SYSTEM_PROCESSING"));
             return;
         }
-        String path = exchange.getRequestURI().getPath();
-        Payment payment = payments.get(path.substring(path.lastIndexOf('/') + 1));
+        if (ThreadLocalRandom.current().nextDouble() < followUpDropRate) {
+            return;
+        }
+        String[] path = exchange.getRequestURI().getPath().split("/");
+        Payment payment = payments.get(path[3]);
         if (payment == null) {
             send(exchange, error(404, "NOT_FOUND_PAYMENT"));
             return;
         }
         synchronized (payment) {
+            if (path.length > 4 && path[4].equals("cancel")) {
+                if (!payment.status.equals("DONE")) {
+                    send(exchange, error(403, "NOT_CANCELABLE_PAYMENT"));
+                    return;
+                }
+                cancelOutside(payment.key);
+            }
             send(exchange, new Reply(200, payment.toMap()));
         }
     }
@@ -328,6 +367,11 @@ public class FakeTossServer implements AutoCloseable {
             }
         }
         try (exchange) {
+            // 시크릿 키 원문 test_sk_unit 뒤에 콜론을 붙여 base64로 바꾼 값이다. 서버가 헤더를 잘못 만들면 실제 결제사처럼 거절한다
+            if (!AUTHORIZATION.equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                send(exchange, error(401, "UNAUTHORIZED_KEY"));
+                return;
+            }
             handler.handle(exchange, query);
         }
     }
