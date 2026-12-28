@@ -19,6 +19,9 @@ import org.springframework.stereotype.Component;
  *   <li>긴 대사: 매일 05:10에 최근 3일. 결제사나 서버가 오래 멈춰 짧은 대사가 놓친 거래를 찾는다.
  * </ul>
  *
+ * <p>서버가 작업 도중에 죽으면 잠금은 {@code lockAtMostFor}까지 남아 다른 서버의 복구를 막는다. 그래서 짧게 둔다. 작업이 잠금보다 오래 걸려 두 서버가
+ * 겹쳐 돌아도, 주문은 조건부 UPDATE로 한 서버만 집고 불일치는 유일 키로 한 번만 남는다.
+ *
  * <p>설정 {@code kkugi.payment.scheduler-enabled}(기본 켜짐)로 끈다. 테스트는 끄고 서비스를 직접 부른다.
  */
 @Slf4j
@@ -42,7 +45,7 @@ public class PaymentScheduler {
     private final PaymentClock clock;
 
     @Scheduled(cron = "2/5 * * * * *", zone = "Asia/Seoul")
-    @SchedulerLock(name = RECOVERY_LOCK, lockAtLeastFor = "PT1S", lockAtMostFor = "PT30M")
+    @SchedulerLock(name = RECOVERY_LOCK, lockAtLeastFor = "PT1S", lockAtMostFor = "PT1M")
     public void recover() {
         if (gateway.provider() == Provider.OFF) {
             return;
@@ -55,7 +58,7 @@ public class PaymentScheduler {
     }
 
     @Scheduled(cron = "20 3/10 * * * *", zone = "Asia/Seoul")
-    @SchedulerLock(name = RECONCILIATION_LOCK, lockAtMostFor = "PT30M")
+    @SchedulerLock(name = RECONCILIATION_LOCK, lockAtMostFor = "PT10M")
     public void reconcileRecent() {
         reconcile(Duration.ofHours(2));
     }

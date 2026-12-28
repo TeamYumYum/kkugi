@@ -9,6 +9,7 @@ import com.ssafy.kkugi.domain.workout.model.WorkoutRecordData;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,8 +27,11 @@ public class AiRoutinePassService {
 
     /**
      * 결제한 이용권을 준다. 같은 주문으로 여러 번 불러도 한 번만 준다. 동시에 부르면 유일 키에 걸린 쪽이 예외로 롤백되고, 다시 전달된 이벤트는 이력을 보고 끝난다.
+     *
+     * <p>READ COMMITTED로 연다. 기본 격리 수준에서는 첫 지급의 UPDATE가 없는 줄 자리에 갭 잠금을 남긴다. 처음 사는 회원 둘이 동시에 받으면 이어지는
+     * INSERT가 서로의 갭 잠금을 기다려 데드락이 난다.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void grant(Long memberId, Long paymentOrderId, int quantity) {
         if (entries.existsByTypeAndSourceId(AiRoutinePassEntryType.GRANT, paymentOrderId)) {
             return;

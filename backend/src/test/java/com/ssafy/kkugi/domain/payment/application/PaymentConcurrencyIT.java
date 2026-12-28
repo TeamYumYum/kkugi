@@ -137,6 +137,24 @@ class PaymentConcurrencyIT extends PaymentFixtures {
         assertThat(passes.balance(A)).isEqualTo(10);
     }
 
+    @Test
+    void 처음_사는_회원들이_동시에_결제해도_지급이_데드락에_걸리지_않는다() throws Exception {
+        // 없는 줄에 대한 UPDATE가 갭 잠금을 남기면 이어지는 INSERT끼리 서로 기다린다
+        for (int round = 0; round < 10; round++) {
+            long first = 39_000L + round * 100;
+            together(
+                    20,
+                    i ->
+                            () -> {
+                                passes.grant(first + i, first + i, 5);
+                                return true;
+                            });
+        }
+
+        assertThat(jdbc.queryForObject("select count(*) from ai_routine_pass", Integer.class))
+                .isEqualTo(200);
+    }
+
     private void assertPaidOnce(String orderNo) {
         assertThat(orderStatus(orderNo)).isEqualTo("PAID");
         assertThat(TOSS.approvals()).containsExactly(orderNo);
