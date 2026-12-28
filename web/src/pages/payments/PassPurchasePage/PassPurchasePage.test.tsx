@@ -19,13 +19,18 @@ const ORDER = {
   status: 'READY',
 };
 
-function serve(provider: string, order: () => unknown = () => ({ data: ORDER })) {
+function serve(
+  provider: string,
+  order: () => unknown = () => ({ data: ORDER }),
+  checkingPayment = false,
+) {
   vi.mocked(request).mockImplementation(async (url: string) => {
     if (url === '/payments/products') {
       return {
         data: {
           provider,
           clientKey: provider === 'TOSS' ? 'test_ck_1' : null,
+          checkingPayment,
           products: [{ productCode: 'AI_ROUTINE_5', name: 'AI 루틴 추천 5회', amount: 3900 }],
         },
       };
@@ -109,6 +114,15 @@ describe('PassPurchasePage', () => {
     expect(await screen.findByRole('heading', { name: '결과' })).toBeTruthy();
     expect(router.state.location.search).toMatch(/paymentKey=fake_.+&orderId=KK-1&amount=3900/);
     expect(openCardPayment).not.toHaveBeenCalled();
+  });
+
+  it('결과를 확인 중인 결제가 있으면 다시 사지 못하게 한다', async () => {
+    serve('TOSS', undefined, true);
+    renderPage();
+
+    expect(await screen.findByText(/다시 결제하지 마세요/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /구매/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '다시 확인' })).toBeTruthy();
   });
 
   it('결제를 받지 않는 서버면 구매 버튼이 없다', async () => {

@@ -45,6 +45,10 @@ export default function PassPurchasePage() {
     };
   }, [attempt]);
 
+  function reload() {
+    setAttempt((count) => count + 1);
+  }
+
   async function buy(catalog: PaymentCatalog, product: PaymentProduct) {
     setBuying(true);
     setError(null);
@@ -92,11 +96,7 @@ export default function PassPurchasePage() {
         {state.status === 'error' && (
           <div role="alert">
             <p className={styles.error}>상품을 불러올 수 없어요. 잠시 뒤 다시 시도해 주세요.</p>
-            <button
-              type="button"
-              className={styles.button}
-              onClick={() => setAttempt((count) => count + 1)}
-            >
+            <button type="button" className={styles.button} onClick={reload}>
               다시 시도
             </button>
           </div>
@@ -112,6 +112,16 @@ export default function PassPurchasePage() {
             <p>무료 추천을 다 쓴 뒤에 이용권을 써요. 이용권은 주가 바뀌어도 사라지지 않아요.</p>
             {state.catalog.provider === 'OFF' ? (
               <p role="status">지금은 이용권을 팔지 않아요.</p>
+            ) : state.catalog.checkingPayment ? (
+              <div role="status">
+                <p className={styles.notice}>
+                  앞선 결제의 결과를 확인하고 있어요. 다시 결제하지 마세요. 결제됐으면 이용권이
+                  들어와요.
+                </p>
+                <button type="button" className={styles.button} onClick={reload}>
+                  다시 확인
+                </button>
+              </div>
             ) : (
               <>
                 <p className={styles.notice}>테스트 결제예요. 실제로 돈이 나가지 않아요.</p>
