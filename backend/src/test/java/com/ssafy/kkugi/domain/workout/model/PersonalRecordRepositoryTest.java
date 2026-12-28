@@ -55,6 +55,29 @@ class PersonalRecordRepositoryTest {
         assertThat(repository.findHighestWeights(562_100, List.of())).isEmpty();
     }
 
+    /** 배포 중 회원 잠금을 모르는 옛 서버와 겹치면 같은 값이 두 번 올 수 있다. */
+    @Test
+    void insertingSameWeightAgainKeepsOneRowAndReturnsFalse() {
+        long exerciseId = catalog("pr-dup");
+        sessionId =
+                sessions.saveAndFlush(
+                                WorkoutSession.complete(
+                                        562_300, UUID.randomUUID(), data(exerciseId), NOW))
+                        .getId();
+        var key = new PersonalRecordJudge.Key(exerciseId, 10);
+        var candidate = new PersonalRecordJudge.Candidate(key, "운동", new BigDecimal("60"), END);
+
+        assertThat(
+                        repository.insertPersonalRecordIfAbsent(
+                                562_300, sessionId, candidate, PersonalRecord.Kind.RECORD))
+                .isTrue();
+        assertThat(
+                        repository.insertPersonalRecordIfAbsent(
+                                562_300, sessionId, candidate, PersonalRecord.Kind.RECORD))
+                .isFalse();
+        assertThat(repository.countRecordsOwnedBy(562_300)).isEqualTo(1);
+    }
+
     // 플랜 T1·T2. 횟수마다 가장 무거운 한 줄이 현재 PR이고, 내 회원 것만 돌아온다
     @Test
     void readsHeaviestRecordForEachRepsOfTheOwner() {
