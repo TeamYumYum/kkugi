@@ -86,6 +86,13 @@ public enum ErrorCode {
     // AI 루틴 추천 작업(S15P31E101-807). 다른 회원의 작업도 없는 작업처럼 처리한다
     WORKOUT_AI_RECOMMENDATION_JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "AI 루틴 추천 작업을 찾을 수 없다"),
 
+    // 결제(ADR-0038). 다른 회원의 주문도 없는 주문처럼 처리한다. 승인 거절은 오류가 아니라 주문 상태 FAILED로 알린다
+    PAYMENT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지금은 결제를 받지 않는다"),
+    PAYMENT_ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "주문을 찾을 수 없다"),
+    PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "결제 금액이 주문과 다르다"),
+    PAYMENT_ORDER_CONFLICT(HttpStatus.CONFLICT, "다른 내용으로 이미 처리한 주문이다"),
+    PAYMENT_WEBHOOK_REJECTED(HttpStatus.UNAUTHORIZED, "웹훅 서명을 확인할 수 없다"),
+
     // Admin 검수(S15P31E101-204). 쌍 하나에 검수 결과 하나이고 바꾸지 않는다(Q-ADMIN-05)
     ADMIN_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 검수한 쌍이다"),
     // Admin 모델 버전 승격(S15P31E101-655). MLflow 레지스트리에 닿지 못했거나, 승격할 수 없는 stage이거나, 화면이 본 뒤 Production이
