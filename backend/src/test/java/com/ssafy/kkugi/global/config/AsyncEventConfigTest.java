@@ -10,18 +10,21 @@ import static org.mockito.Mockito.when;
 
 import com.ssafy.kkugi.domain.growth.application.GrowthService;
 import com.ssafy.kkugi.domain.member.event.MemberOnboarded;
+import com.ssafy.kkugi.global.event.DurableEventPublisher;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.time.LocalDate;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -32,9 +35,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 class AsyncEventConfigTest {
 
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
-    @Autowired private ApplicationEventPublisher publisher;
+    @Autowired private DurableEventPublisher publisher;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private JdbcTemplate jdbc;
     @MockitoSpyBean private GrowthService growthService;
+
+    @AfterEach
+    void removePublications() {
+        GrowthStartPublications.deleteAfterIdle(jdbc, eventExecutor, 960_001L);
+    }
 
     @Test
     void 이벤트_실행기_설정() {
@@ -132,7 +141,9 @@ class AsyncEventConfigTest {
                 .start(anyLong(), any(LocalDate.class));
 
         transactionTemplate.executeWithoutResult(
-                status -> publisher.publishEvent(new MemberOnboarded(960_001L)));
+                status ->
+                        publisher.publish(
+                                new MemberOnboarded(960_001L, LocalDate.of(2026, 10, 20))));
         EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(handlerThread.get())
