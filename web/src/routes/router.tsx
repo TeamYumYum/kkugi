@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 import AdminLayout from '../layouts/AdminLayout';
 import AppLayout from '../layouts/AppLayout';
 import CorrectionPairDetailPage from '../pages/admin/CorrectionPairDetailPage';
@@ -9,6 +9,8 @@ import HomePage from '../pages/dashboard/HomePage';
 import ErrorPage from '../pages/error/ErrorPage';
 import NotFoundPage from '../pages/error/NotFoundPage';
 import LandingPage from '../pages/landing/LandingPage';
+import PassPurchasePage from '../pages/payments/PassPurchasePage';
+import PaymentResultPage from '../pages/payments/PaymentResultPage';
 import AccountDeletionPage from '../pages/policy/AccountDeletionPage';
 import PrivacyPolicyPage from '../pages/policy/PrivacyPolicyPage';
 import { ROUTE_PATTERN } from './paths';
@@ -19,6 +21,7 @@ import RequireRole from './RequireRole';
  * 가드와 레이아웃 없이 둔다(REQ-MEMBER-10, S15P31E101-278).
  * 사용자 대시보드는 AppLayout 아래, 관리자 화면은 `/admin/*` + 역할 가드 + AdminLayout 아래에 둔다(ADR-10).
  * 역할 가드는 로그인 전이면 `/login`으로 보낸다(S15P31E101-266). 대시보드의 로그인 가드는 아직 없다.
+ * 이용권 결제(`/passes`)는 레이아웃 없이 회원 가드 아래에 둔다(ADR-0038).
  * 오류 화면은 레이아웃 없이 단독으로 보인다. 없는 경로는 `*`가, 그리다 난 오류는 각 묶음의 errorElement가 받는다.
  */
 export const routes: RouteObject[] = [
@@ -30,6 +33,18 @@ export const routes: RouteObject[] = [
     element: <AppLayout />,
     errorElement: <ErrorPage />,
     children: [{ path: ROUTE_PATTERN.home, element: <HomePage /> }],
+  },
+  {
+    element: (
+      <RequireRole requiredRole="USER">
+        <Outlet />
+      </RequireRole>
+    ),
+    errorElement: <ErrorPage />,
+    children: [
+      { path: ROUTE_PATTERN.passes, element: <PassPurchasePage /> },
+      { path: ROUTE_PATTERN.paymentResult, element: <PaymentResultPage /> },
+    ],
   },
   {
     path: ROUTE_PATTERN.adminHome,
