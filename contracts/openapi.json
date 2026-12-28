@@ -1060,7 +1060,7 @@
       "get" : {
         "tags" : [ "Workout" ],
         "summary" : "AI 루틴 추천 사용 현황",
-        "description" : "이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
+        "description" : "이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수(무료와 이용권의 합), 이용권 잔액, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
         "operationId" : "getAiRoutineRecommendationUsage",
         "responses" : {
           "401" : {
@@ -1098,7 +1098,7 @@
       "post" : {
         "tags" : [ "Workout" ],
         "summary" : "AI 루틴 추천 받기",
-        "description" : "새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).",
+        "description" : "새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 무료 횟수(주 5회)를 먼저 쓰고, 다 쓰면 이용권을 하나 쓴다. 추천을 받았을 때만 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 무료 5회와 이용권을 모두 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).",
         "operationId" : "createAiRoutineRecommendation",
         "requestBody" : {
           "content" : {
@@ -1132,7 +1132,7 @@
             }
           },
           "429" : {
-            "description" : "WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다",
+            "description" : "WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 무료 5회와 이용권을 모두 썼다",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1268,7 +1268,7 @@
       "post" : {
         "tags" : [ "Workout" ],
         "summary" : "AI 루틴 추천 작업 등록",
-        "description" : "설문을 검사하고 추천 작업을 등록한 뒤 곧바로 202와 작업 ID를 준다. AI는 워커가 부른다. 앱은 작업 조회를 몇 초 간격으로 불러 SUCCEEDED나 FAILED가 될 때까지 기다린다. 등록 응답을 못 받았으면 같은 clientRequestId로 다시 보내도 된다. 같은 값이면 처음 만든 작업을 상태와 관계없이 202로 준다. 추천을 받았을 때만 주 5회에 세고, FAILED는 세지 않는다. 한도는 이번 주 받은 추천과 진행 중 작업을 합쳐 본다. 오류: INVALID_INPUT(400) clientRequestId 없음·범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 다른 clientRequestId의 작업이 진행 중(그 작업의 결과는 사용 현황으로 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) 운동 후보가 너무 많아 추천할 수 없음(횟수를 세지 않는다).",
+        "description" : "설문을 검사하고 추천 작업을 등록한 뒤 곧바로 202와 작업 ID를 준다. AI는 워커가 부른다. 앱은 작업 조회를 몇 초 간격으로 불러 SUCCEEDED나 FAILED가 될 때까지 기다린다. 등록 응답을 못 받았으면 같은 clientRequestId로 다시 보내도 된다. 같은 값이면 처음 만든 작업을 상태와 관계없이 202로 준다. 무료 횟수(주 5회)를 먼저 쓰고, 다 쓰면 이용권을 하나 쓴다. 추천을 받았을 때만 세고, FAILED는 세지 않으며 쓴 이용권을 돌려준다. 한도는 이번 주 받은 추천과 진행 중 작업을 합쳐 본다. 오류: INVALID_INPUT(400) clientRequestId 없음·범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 다른 clientRequestId의 작업이 진행 중(그 작업의 결과는 사용 현황으로 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 무료 5회와 이용권을 모두 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) 운동 후보가 너무 많아 추천할 수 없음(횟수를 세지 않는다).",
         "operationId" : "createAiRoutineRecommendationJob",
         "requestBody" : {
           "content" : {
@@ -1302,7 +1302,7 @@
             }
           },
           "429" : {
-            "description" : "WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다",
+            "description" : "WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 무료 5회와 이용권을 모두 썼다",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1347,6 +1347,74 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/orders" : {
+      "post" : {
+        "tags" : [ "Payment" ],
+        "summary" : "주문 만들기",
+        "description" : "주문을 만들고 주문번호와 금액을 준다. 금액은 서버의 상품 가격이다. 같은 회원의 같은 clientRequestId면 처음 만든 주문을 준다. 오류: INVALID_INPUT(400), UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), PAYMENT_ORDER_CONFLICT(409) 같은 clientRequestId로 다른 상품을 주문함, PAYMENT_UNAVAILABLE(503) 결제를 받지 않는 서버.",
+        "operationId" : "createPaymentOrder",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentOrderCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePaymentOrderResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/orders/{orderNo}/confirm" : {
+      "post" : {
+        "tags" : [ "Payment" ],
+        "summary" : "결제 승인",
+        "description" : "결제창 인증을 마친 결제를 승인하고 주문 상태를 준다. 여러 번 보내도 승인은 한 번이다. PAID면 이용권을 준다. FAILED면 돈이 나가지 않았고 새 주문으로 다시 산다. CONFIRMING이나 UNKNOWN이면 승인 여부를 확인하는 중이므로 다시 결제하지 않고 주문 조회로 기다린다. 오류: INVALID_INPUT(400), PAYMENT_AMOUNT_MISMATCH(400) 금액이 주문과 다름, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), PAYMENT_ORDER_NOT_FOUND(404) 없거나 다른 회원의 주문, PAYMENT_ORDER_CONFLICT(409) 다른 결제로 이미 처리한 주문, PAYMENT_UNAVAILABLE(503) 결제를 받지 않는 서버.",
+        "operationId" : "confirmPaymentOrder",
+        "parameters" : [ {
+          "name" : "orderNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePaymentOrderResponse"
                 }
               }
             }
@@ -2886,6 +2954,54 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/products" : {
+      "get" : {
+        "tags" : [ "Payment" ],
+        "summary" : "파는 상품 조회",
+        "description" : "상품과 결제창을 여는 데 필요한 값을 준다. provider가 OFF면 결제를 받지 않는 서버이고 화면은 구매 버튼을 막는다. FAKE는 로컬 개발용이라 결제창 없이 승인으로 넘어간다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).",
+        "operationId" : "getPaymentCatalog",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePaymentCatalogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/orders/{orderNo}" : {
+      "get" : {
+        "tags" : [ "Payment" ],
+        "summary" : "주문 조회",
+        "description" : "주문 상태를 준다. CONFIRMING이나 UNKNOWN이면 결제사에 확인하는 중이므로 몇 초 간격으로 다시 부른다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403), PAYMENT_ORDER_NOT_FOUND(404) 없거나 다른 회원의 주문.",
+        "operationId" : "getPaymentOrder",
+        "parameters" : [ {
+          "name" : "orderNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePaymentOrderResponse"
                 }
               }
             }
@@ -4978,6 +5094,91 @@
           }
         }
       },
+      "PaymentOrderCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "화면이 만든 등록 키. 다시 보낼 때 같은 값을 쓴다"
+          },
+          "productCode" : {
+            "type" : "string",
+            "description" : "상품 코드",
+            "enum" : [ "AI_ROUTINE_5" ]
+          }
+        },
+        "required" : [ "clientRequestId", "productCode" ]
+      },
+      "ApiResponsePaymentOrderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PaymentOrderResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "PaymentOrderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "orderNo" : {
+            "type" : "string",
+            "description" : "주문번호"
+          },
+          "productCode" : {
+            "type" : "string",
+            "description" : "상품 코드",
+            "enum" : [ "AI_ROUTINE_5" ]
+          },
+          "productName" : {
+            "type" : "string",
+            "description" : "상품 이름"
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "원 단위 금액"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "READY 승인 전, CONFIRMING 승인 중, UNKNOWN 승인 여부 확인 중, PAID 결제됨, FAILED 결제되지 않음",
+            "enum" : [ "READY", "CONFIRMING", "UNKNOWN", "PAID", "FAILED" ]
+          },
+          "failureCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "FAILED일 때의 이유 코드"
+          },
+          "approvedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "승인 시각(+09:00). PAID일 때만 있다"
+          }
+        },
+        "required" : [ "amount", "orderNo", "productCode", "productName", "status" ]
+      },
+      "PaymentConfirmRequest" : {
+        "type" : "object",
+        "properties" : {
+          "paymentKey" : {
+            "type" : "string",
+            "description" : "결제사의 결제 키",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "원 단위 금액. 주문 금액과 다르면 승인하지 않는다"
+          }
+        },
+        "required" : [ "amount", "paymentKey" ]
+      },
       "OnboardingRequest" : {
         "type" : "object",
         "properties" : {
@@ -7052,7 +7253,12 @@
           "remainingCount" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "이번 주에 남은 횟수. 0이면 버튼을 막는다"
+            "description" : "지금 더 받을 수 있는 횟수. 이번 주에 남은 무료 횟수와 이용권을 더한 값이다. 0이면 버튼을 막는다"
+          },
+          "passCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "남은 이용권 수. 주가 바뀌어도 사라지지 않는다"
           },
           "resetsAt" : {
             "type" : "string",
@@ -7067,7 +7273,7 @@
             }
           }
         },
-        "required" : [ "recommendations", "remainingCount", "resetsAt", "usedCount" ]
+        "required" : [ "passCount", "recommendations", "remainingCount", "resetsAt", "usedCount" ]
       },
       "AiRoutineRecommendationUsedItem" : {
         "type" : "object",
@@ -7164,6 +7370,62 @@
           }
         },
         "required" : [ "achievedAt", "kind", "reps", "sessionId", "weightKg" ]
+      },
+      "ApiResponsePaymentCatalogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "success" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PaymentCatalogResponse"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "PaymentCatalogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "provider" : {
+            "type" : "string",
+            "description" : "OFF 결제 안 받음, FAKE 로컬 가짜 결제사, TOSS 토스페이먼츠 테스트",
+            "enum" : [ "OFF", "FAKE", "TOSS" ]
+          },
+          "clientKey" : {
+            "type" : [ "string", "null" ],
+            "description" : "결제창을 여는 공개 키. TOSS일 때만 있다"
+          },
+          "products" : {
+            "type" : "array",
+            "description" : "상품 목록",
+            "items" : {
+              "$ref" : "#/components/schemas/PaymentProductItem"
+            }
+          }
+        },
+        "required" : [ "products", "provider" ]
+      },
+      "PaymentProductItem" : {
+        "type" : "object",
+        "properties" : {
+          "productCode" : {
+            "type" : "string",
+            "description" : "상품 코드",
+            "enum" : [ "AI_ROUTINE_5" ]
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "상품 이름"
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "원 단위 가격"
+          }
+        },
+        "required" : [ "amount", "name", "productCode" ]
       },
       "ApiResponseMemberNotificationPageResponse" : {
         "type" : "object",
