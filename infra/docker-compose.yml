@@ -100,6 +100,11 @@ services:
       # 알림(ADR-0030). 서비스 계정 키는 선택 Secret이라 비우면 발송이 꺼진다. 시험 발송은 평소에 끄고 수신을 확인하는 동안만 켜고 바로 끈다(배포 Runbook FCM 절)
       FCM_SERVICE_ACCOUNT_JSON_BASE64: ${FCM_SERVICE_ACCOUNT_JSON_BASE64:-}
       FCM_TEST_SEND_ENABLED: ${FCM_TEST_SEND_ENABLED:-false}
+      # 결제(ADR-0038). 기본은 결제를 받지 않는다. TOSS는 테스트 키만 받는다. 시크릿 키와 보안 키는 Secret이다
+      PAYMENT_MODE: ${PAYMENT_MODE:-OFF}
+      TOSS_PAYMENTS_CLIENT_KEY: ${TOSS_PAYMENTS_CLIENT_KEY:-}
+      TOSS_PAYMENTS_SECRET_KEY: ${TOSS_PAYMENTS_SECRET_KEY:-}
+      TOSS_PAYMENTS_SECURITY_KEY: ${TOSS_PAYMENTS_SECURITY_KEY:-}
       # 결정 필요: backend가 FastAPI 주소를 읽을 변수 이름(infrastructure/ai 담당과 합의)
       AI_BASE_URL: http://ai:8000
       AI_VISION_DETECT_ENABLED: ${AI_VISION_DETECT_ENABLED:-false}
