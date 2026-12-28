@@ -71,6 +71,10 @@
   - `uk_member_notification_member_id_notification_key`
   - `uk_correction_review_photo_recognition_id`
   - `uk_ai_routine_recommendation_job_member_id_client_request_id`
+  - `uk_payment_order_order_no`, `uk_payment_order_payment_key`, `uk_payment_order_member_id_client_request_id`
+  - `uk_payment_ledger_entry_payment_order_id`, `uk_payment_ledger_entry_transaction_key`
+  - `uk_payment_reconciliation_issue_issue_type_transaction_key`
+  - `uk_ai_routine_pass_entry_entry_type_source_id`
 - 조회 패턴에 맞는 인덱스를 함께 만든다. 최소: `(member_id, eaten_at)`, `(member_id, started_at)`, `(member_id, goal_date)`. 체중 기록의 회원별 조회는 유일 키 `(member_id, recorded_on)`이 맡는다.
 - 외래 키는 5장 규칙을 따른다.
 
