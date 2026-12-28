@@ -48,6 +48,8 @@ class WorkoutRecordQueryServiceTest {
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
     @Autowired WorkoutSessionService sessions;
     @Autowired WorkoutSessionRepository sessionRepository;
+    @Autowired WorkoutMemberLockRepository memberLockRepository;
+    @Autowired WorkoutMemberLocks memberLocks;
     @MockitoSpyBean PersonalRecordRepository personalRecords;
     @Autowired WorkoutScheduleRepository scheduleRepository;
     @Autowired DurableEventPublisher events;
@@ -299,8 +301,9 @@ class WorkoutRecordQueryServiceTest {
         LocalDateTime end = week.plusDays(1).atTime(10, 0);
         // 한국 시간 2025-03-19 10:30:00.123456 = UTC 01:30:00.123456. JVM이 UTC여도 한국 시각이 저장돼야 한다
         Clock fixed = Clock.fixed(Instant.parse("2025-03-19T01:30:00.123456Z"), ZoneOffset.UTC);
-        var service =
-                new WorkoutSessionService(
+        var writer =
+                new WorkoutSessionWriter(
+                        memberLockRepository,
                         sessionRepository,
                         personalRecords,
                         scheduleRepository,
@@ -311,8 +314,9 @@ class WorkoutRecordQueryServiceTest {
                 new WorkoutRecordData(
                         null, null, null, null, end, end, List.of(), List.of(oneCompleted(end)));
         // 직접 만든 서비스라 트랜잭션 프록시가 없다. 운영처럼 트랜잭션 안에서 저장한다
+        memberLocks.prepare(OWNER);
         transactionTemplate.executeWithoutResult(
-                status -> service.store(OWNER, UUID.randomUUID(), data));
+                status -> writer.write(OWNER, UUID.randomUUID(), data));
 
         assertThat(queries.weeklyActivities(OWNER, week))
                 .singleElement()

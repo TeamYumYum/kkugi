@@ -23,6 +23,9 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
                     + " group by r.id")
     List<BigDecimal> findOwnedVolumeTotals(@Param("memberId") Long memberId);
 
+    boolean existsByClientUuid(String clientUuid);
+
+    /** 이미 있는 세션만 잠근다. 없는 UUID로 부르면 빈 구간이 잠겨 다른 저장의 INSERT와 데드락이 날 수 있다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from WorkoutSession s where s.clientUuid = :uuid")
     Optional<WorkoutSession> findLockedByClientUuid(@Param("uuid") String uuid);

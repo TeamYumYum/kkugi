@@ -4,6 +4,12 @@ import java.util.List;
 
 /** 운동 저장소가 같은 트랜잭션에서 사용하는 PR 이력 포트다. */
 public interface PersonalRecordRepository {
+    /**
+     * 조합마다 지금까지의 최고 무게를 읽는다. 잠그지 않는다.
+     *
+     * <p>읽은 값으로 판정해 넣는 동안 같은 회원의 다른 저장이 끼어들지 않도록, 부르는 쪽이 {@link WorkoutMemberLock}을 먼저 잠가야 한다. 여기서
+     * 없는 조합을 {@code for update}로 잠그면 이웃한 회원의 첫 기록과 데드락이 난다.
+     */
     List<PersonalRecordJudge.Best> findHighestWeights(
             long memberId, List<PersonalRecordJudge.Key> keys);
 

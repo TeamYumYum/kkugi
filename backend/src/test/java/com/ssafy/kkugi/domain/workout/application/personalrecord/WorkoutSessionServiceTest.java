@@ -153,24 +153,19 @@ class WorkoutSessionServiceTest {
     void concurrentSameWeightCommitsBothSessionsAndOneRecord() throws Exception {
         service.store(MEMBER, UUID.randomUUID(), performed("60"));
         var barrier = new CyclicBarrier(2);
-        // 두 요청이 같은 이전 최고값을 읽은 순서를 고정한다. 실제 INSERT와 유일 제약은 DB가 처리한다.
-        doAnswer(
-                        invocation -> {
-                            barrier.await(20, TimeUnit.SECONDS);
-                            return List.of(
-                                    new PersonalRecordJudge.Best(
-                                            new PersonalRecordJudge.Key(exerciseId, 10),
-                                            new BigDecimal("60")));
-                        })
-                .when(sessions)
-                .findHighestWeights(eq(MEMBER), anyList());
         try (var executor = Executors.newFixedThreadPool(2)) {
             var first =
                     executor.submit(
-                            () -> service.store(MEMBER, UUID.randomUUID(), performed("65")));
+                            () -> {
+                                barrier.await(20, TimeUnit.SECONDS);
+                                return service.store(MEMBER, UUID.randomUUID(), performed("65"));
+                            });
             var second =
                     executor.submit(
-                            () -> service.store(MEMBER, UUID.randomUUID(), performed("65")));
+                            () -> {
+                                barrier.await(20, TimeUnit.SECONDS);
+                                return service.store(MEMBER, UUID.randomUUID(), performed("65"));
+                            });
             var a = first.get(30, TimeUnit.SECONDS);
             var b = second.get(30, TimeUnit.SECONDS);
             assertThat(a.status()).isEqualTo(WorkoutSessionStoreResult.Status.CREATED);

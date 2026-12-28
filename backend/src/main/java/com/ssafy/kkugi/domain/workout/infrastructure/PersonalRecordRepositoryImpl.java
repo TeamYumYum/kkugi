@@ -35,17 +35,6 @@ public class PersonalRecordRepositoryImpl implements PersonalRecordRepository {
             arguments.add(key.exerciseId());
             arguments.add(key.reps());
         }
-        // 읽은 값으로 판정해 넣을 때까지 다른 저장이 끼어들면 안 된다. 같은 조합을 먼저 잠근다.
-        // 행이 없어도 유일 인덱스의 빈 구간이 잠겨 다른 트랜잭션의 삽입을 막는다(리뷰 R1 F2 · R2 F1).
-        // 집계와 함께 걸면 임시 테이블을 거쳐 잠금이 풀릴 수 있어 잠금 조회를 따로 둔다.
-        jdbc.query(
-                "select id from personal_record"
-                        + " where member_id = ? and ("
-                        + String.join(" or ", conditions)
-                        + ")"
-                        + " for update",
-                (rs, row) -> rs.getLong("id"),
-                arguments.toArray());
         return jdbc.query(
                 "select exercise_id, reps, max(weight_kg) as weight_kg from personal_record"
                         + " where member_id = ? and ("
@@ -61,8 +50,7 @@ public class PersonalRecordRepositoryImpl implements PersonalRecordRepository {
     }
 
     /**
-     * 횟수마다 최대 무게 한 줄을 읽는다. 조회라 잠금을 걸지 않는다. 저장 경로의 {@code for update}는 판정과 삽입 사이를 막으려는 것이라 여기서는 흉내
-     * 내지 않는다.
+     * 횟수마다 최대 무게 한 줄을 읽는다. 화면 조회라 회원 잠금 없이 읽는다.
      *
      * <p>{@code kind}로 거르지 않는다. 기준선도 그 횟수에서 가장 무거우면 현재 PR이기 때문이다. 유일 제약이 {@code (member_id,
      * exercise_id, reps, weight_kg)}라 횟수마다 최대 무게 행은 하나다.
