@@ -103,7 +103,7 @@ class MemberOnboardedGrowthDurableMysqlIT {
     /** 2026-10-12는 월요일이다. */
     private static final LocalDate STORED_WEEK = LocalDate.of(2026, 10, 12);
 
-    /** 온보딩 한 번이 실행기에 넣는 작업 수. Growth 전달 하나와 Coaching 일반 핸들러 둘이다 */
+    /** 온보딩 한 번이 실행기에 넣는 작업 수. Growth 하나와 Coaching 둘의 내구 전달이다 */
     private static final int TASKS_PER_ONBOARDING = 3;
 
     /** 온보딩 트랜잭션 안, 커밋 직전에 끼어드는 지점(T5) */
@@ -420,17 +420,15 @@ class MemberOnboardedGrowthDurableMysqlIT {
                     assertThat(onboarded()).isEqualTo(1);
                     verify(retry, never()).run(anyString(), any());
                     verify(recorder, never()).start(any(), any());
-                    // Coaching 일반 핸들러 둘은 지금처럼 요청 스레드에서 돈다
-                    assertThat(coachingThreads)
-                            .containsExactlyInAnyOrder(
-                                    "plan " + requestThread, "weight " + requestThread);
+                    // Coaching 핸들러 둘도 요청 스레드에서 돌지 않는다(ADR-0036)
+                    assertThat(coachingThreads).isEmpty();
                 });
 
         // 대기열이 비워진 뒤에도 저절로 시작하지 않고 미처리로 남는다
         verify(recorder, never()).start(any(), any());
         assertThat(rows("growth_record")).isZero();
-        assertThat(rows("program")).isEqualTo(1);
-        assertThat(rows("weight_record")).isEqualTo(1);
+        assertThat(rows("program")).isZero();
+        assertThat(rows("weight_record")).isZero();
         assertThat(publication().processedAt()).isNull();
         assertThat(publication().attempts()).isEqualTo(1);
         assertThat(publication().nextAttemptAt())
@@ -466,7 +464,7 @@ class MemberOnboardedGrowthDurableMysqlIT {
         verify(recorder, times(2)).start(member, ONBOARDED_ON);
         // 릴레이는 Growth만 다시 전달했다
         verify(planService, times(1)).ensurePlan(member);
-        verify(startWeightService, times(1)).recordStartWeight(member);
+        verify(startWeightService, times(1)).recordStartWeight(member, ONBOARDED_ON);
     }
 
     private void onboard() {
@@ -621,7 +619,7 @@ class MemberOnboardedGrowthDurableMysqlIT {
                             return invocation.callRealMethod();
                         })
                 .when(startWeightService)
-                .recordStartWeight(anyLong());
+                .recordStartWeight(anyLong(), any());
         return threads;
     }
 
