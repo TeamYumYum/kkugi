@@ -79,6 +79,7 @@ class AiRoutineRecommendationServiceTest extends AiRoutineRecommendationFixtures
     @Autowired AiRoutineRecommendationJobRunner runner;
     @Autowired AiRoutineRecommendationJobService jobService;
     @Autowired AiRoutineRecommendationJobMetrics metrics;
+    @Autowired AiRoutinePassService passes;
     @Autowired MeterRegistry meterRegistry;
     @MockitoSpyBean AiRoutineRecommendationRepository spiedRecommendations;
 
@@ -141,9 +142,10 @@ class AiRoutineRecommendationServiceTest extends AiRoutineRecommendationFixtures
                 new AiRoutineRecommendationService(
                         recommendations,
                         new AiRoutineRecommendationEngine(
-                                recommendations, catalog, profiles, recommender),
+                                recommendations, catalog, profiles, recommender, passes),
                         jobService,
                         ruleRecommendations,
+                        passes,
                         metrics,
                         Duration.ofMillis(300),
                         Duration.ofMillis(50));
@@ -312,8 +314,9 @@ class AiRoutineRecommendationServiceTest extends AiRoutineRecommendationFixtures
                 jobs,
                 leases,
                 new AiRoutineRecommendationEngine(
-                        recommendations, catalog, profiles, recommender, clock),
+                        recommendations, catalog, profiles, recommender, passes, clock),
                 metrics,
+                passes,
                 transactionManager);
     }
 

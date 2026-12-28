@@ -107,6 +107,8 @@ public abstract class AiRoutineRecommendationFixtures {
             // 작업 행이 추천을 참조하므로 먼저 지운다
             jdbc.update("delete from ai_routine_recommendation_job where member_id = ?", member);
             jdbc.update("delete from ai_routine_recommendation where member_id = ?", member);
+            jdbc.update("delete from ai_routine_pass_entry where member_id = ?", member);
+            jdbc.update("delete from ai_routine_pass where member_id = ?", member);
         }
         for (String source : sources) {
             jdbc.update("delete from exercise where source_id = ?", source);
