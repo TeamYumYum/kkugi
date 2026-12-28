@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -38,6 +39,7 @@ class EventPublicationDelivery {
 
     static final String LATENCY_METRIC = "kkugi.event.publication.latency";
     static final String EXHAUSTED_METRIC = "kkugi.event.publication.exhausted";
+    static final String PARKED_METRIC = "kkugi.event.kafka.parked";
 
     private final EventPublicationRepository repository;
     private final EventPublicationTime time;
@@ -150,6 +152,35 @@ class EventPublicationDelivery {
             return;
         }
         markProcessed(pending);
+    }
+
+    /**
+     * Kafka에서 받아 처리하지 못한 이벤트를 그 핸들러 앞의 발행 기록으로 남긴다. 이후의 재시도와 멈춤은 릴레이가 맡는다(ADR-0036). JSON으로 읽을 수 없는
+     * 본문은 JSON 문자열로 감싼다. 그대로 두면 JSON 칸에 들어가지 않아 같은 이벤트에서 소비가 멈춘다.
+     */
+    void park(Handler handler, String payload) {
+        String stored = isJson(payload) ? payload : payloads.writeValueAsString(payload);
+        transactions.executeWithoutResult(
+                status ->
+                        repository.save(
+                                EventPublication.record(
+                                        handler.eventType().getName(),
+                                        handler.id(),
+                                        stored,
+                                        time.now())));
+        meterRegistry.counter(PARKED_METRIC, "handler", handler.id()).increment();
+    }
+
+    private boolean isJson(String payload) {
+        if (payload == null || payload.isBlank()) {
+            return false;
+        }
+        try {
+            payloads.readTree(payload);
+            return true;
+        } catch (JacksonException e) {
+            return false;
+        }
     }
 
     private void onFailure(Pending pending, Exception e) {

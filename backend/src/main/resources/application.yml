@@ -73,6 +73,11 @@ kkugi:
     # 모델 레지스트리(S15P31E101-655). 관리자 모델 화면만 쓴다. compose가 ai와 같은 MLFLOW_TRACKING_URI·VISION_MODEL_NAME을 넘긴다
     tracking-uri: ${MLFLOW_TRACKING_URI:http://localhost:5000}
     model-name: ${VISION_MODEL_NAME:nyamnyam-vision}
+  event:
+    kafka:
+      # 켜면 @EventTopic 이벤트를 Kafka 토픽으로 전달한다(ADR-0036). 끄면 발행 기록과 릴레이만으로 전달한다
+      enabled: ${KAFKA_EVENT_ENABLED:false}
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   coaching:
     weekly-report:
       # 관리자 수동 실행 API(POST /api/v1/admin/weekly-reports/run)를 켠다. 운영 겸용 서버라 확인하는 동안만 true로 두고 바로 끈다(S15P31E101-520, 배포 Runbook)

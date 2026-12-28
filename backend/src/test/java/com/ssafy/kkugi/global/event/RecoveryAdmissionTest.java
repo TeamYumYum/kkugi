@@ -47,7 +47,14 @@ class RecoveryAdmissionTest {
     private final PlatformTransactionManager transactionManager =
             mock(PlatformTransactionManager.class);
     private final EventPublicationRelay relay =
-            new EventPublicationRelay(repository, registry, delivery, time, transactionManager);
+            new EventPublicationRelay(
+                    repository,
+                    registry,
+                    delivery,
+                    time,
+                    transactionManager,
+                    new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                            .getBeanProvider(KafkaOutboxPublisher.class));
 
     @BeforeEach
     void configureClockAndTransaction() {

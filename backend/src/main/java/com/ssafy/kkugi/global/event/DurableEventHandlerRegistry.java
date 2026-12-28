@@ -39,6 +39,7 @@ class DurableEventHandlerRegistry implements SmartInitializingSingleton {
     private final ConfigurableListableBeanFactory beanFactory;
     private Map<String, Handler> byId = Map.of();
     private Map<Class<?>, List<Handler>> byEventType = Map.of();
+    private List<EventRoute> routes = List.of();
 
     DurableEventHandlerRegistry(ConfigurableListableBeanFactory beanFactory) {
         this.beanFactory = beanFactory;
@@ -81,8 +82,63 @@ class DurableEventHandlerRegistry implements SmartInitializingSingleton {
             }
         }
         types.replaceAll((type, handlers) -> List.copyOf(handlers));
+        routes = connectRoutes(ids, types);
         byId = Collections.unmodifiableMap(ids);
         byEventType = Collections.unmodifiableMap(types);
+    }
+
+    /**
+     * {@link EventTopic} 이벤트의 전달 경로를 만든다(ADR-0036). 토픽 앞으로 쓴 줄은 Kafka를 끈 뒤에도 남아 있을 수 있으므로, 그 ID는
+     * 설정과 관계없이 등록한다.
+     */
+    private static List<EventRoute> connectRoutes(
+            Map<String, Handler> ids, Map<Class<?>, List<Handler>> types) {
+        List<EventRoute> connected = new ArrayList<>();
+        for (Map.Entry<Class<?>, List<Handler>> entry : types.entrySet()) {
+            EventTopic topic = entry.getKey().getAnnotation(EventTopic.class);
+            if (topic == null) {
+                continue;
+            }
+            EventRoute route = EventRoute.of(entry.getKey(), topic, entry.getValue());
+            Handler fallback = fallback(route);
+            if (ids.putIfAbsent(fallback.id(), fallback) != null) {
+                throw new IllegalStateException("토픽의 id가 겹친다. id=" + fallback.id());
+            }
+            connected.add(route);
+        }
+        return List.copyOf(connected);
+    }
+
+    private static Handler fallback(EventRoute route) {
+        Method deliver =
+                ReflectionUtils.findMethod(EventRouteFallback.class, "deliver", Object.class);
+        ReflectionUtils.makeAccessible(deliver);
+        return new Handler(
+                route.id(),
+                route.eventType(),
+                new EventRouteFallback(route),
+                deliver,
+                EventRouteFallback.class);
+    }
+
+    /** {@link EventTopic}으로 표시한 이벤트의 전달 경로다. */
+    List<EventRoute> routes() {
+        return routes;
+    }
+
+    List<String> routeIds() {
+        return routes.stream().map(EventRoute::id).toList();
+    }
+
+    EventRoute route(String id) {
+        return routes.stream()
+                .filter(route -> route.id().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("등록되지 않은 토픽이다. id=" + id));
+    }
+
+    Optional<EventRoute> routeFor(Class<?> eventType) {
+        return routes.stream().filter(route -> route.eventType() == eventType).findFirst();
     }
 
     private static Handler toHandler(Class<?> userType, Object bean, Method method, String id) {
