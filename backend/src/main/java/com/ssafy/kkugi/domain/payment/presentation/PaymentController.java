@@ -31,10 +31,11 @@ public class PaymentController {
             operationId = "getPaymentCatalog",
             summary = "파는 상품 조회",
             description =
-                    "상품과 결제창을 여는 데 필요한 값을 준다. provider가 OFF면 결제를 받지 않는 서버이고 화면은 구매 버튼을 막는다. FAKE는 로컬 개발용이라 결제창 없이 승인으로 넘어간다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).")
+                    "상품과 결제창을 여는 데 필요한 값을 준다. provider가 OFF면 결제를 받지 않는 서버이고 화면은 구매 버튼을 막는다. FAKE는 로컬 개발용이라 결제창 없이 승인으로 넘어간다. checkingPayment가 참이면 결과를 확인 중인 결제가 있으므로 화면은 구매를 막고 기다리게 한다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).")
     @GetMapping("/products")
-    public ApiResponse<PaymentCatalogResponse> products() {
-        return ApiResponse.ok(PaymentCatalogResponse.from(orders.catalog()));
+    public ApiResponse<PaymentCatalogResponse> products(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedMember member) {
+        return ApiResponse.ok(PaymentCatalogResponse.from(orders.catalog(member.memberId())));
     }
 
     @Operation(

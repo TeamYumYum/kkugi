@@ -2,11 +2,13 @@ package com.ssafy.kkugi.domain.payment.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ssafy.kkugi.domain.payment.FakeTossServer.Fault;
 import com.ssafy.kkugi.domain.payment.PaymentFixtures;
 import com.ssafy.kkugi.domain.payment.application.PaymentReconciliationService.Report;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 /** 결제 플랜 T12. 결제사 거래와 원장의 네 가지 불일치를 정상 거래와 섞어 본다. */
@@ -93,6 +95,59 @@ class PaymentReconciliationTest extends PaymentFixtures {
                         Map.entry("CANCEL_MISMATCH", false),
                         Map.entry("INTERNAL_MISSING", true));
         assertThat(reconcile().found()).isZero();
+    }
+
+    @Test
+    void 확인에_실패해_남긴_불일치는_복구가_확정하면_다음_대사가_닫는다() {
+        TOSS.faults(orderNo -> Fault.APPROVE_THEN_DROP);
+        String orderNo = order(A).orderNo();
+        confirms.confirm(A, orderNo, TOSS.authorize(orderNo, PRICE), PRICE);
+        TOSS.lookupDown(true);
+        reconcile();
+        assertThat(issues()).containsExactly(Map.entry("INTERNAL_MISSING", false));
+
+        TOSS.lookupDown(false);
+        recoverAfter(Duration.ofMinutes(1));
+        reconcile();
+
+        assertThat(orderStatus(orderNo)).isEqualTo("PAID");
+        assertThat(issues()).containsExactly(Map.entry("INTERNAL_MISSING", true));
+    }
+
+    @Test
+    void 대사_도중에_복구가_확정하면_불일치로_남기지_않는다() {
+        TOSS.faults(orderNo -> Fault.APPROVE_THEN_DROP);
+        String orderNo = order(A).orderNo();
+        confirms.confirm(A, orderNo, TOSS.authorize(orderNo, PRICE), PRICE);
+        // 대사가 원장을 읽은 뒤 결제를 조회하는 순간에 복구가 먼저 확정한다
+        AtomicBoolean first = new AtomicBoolean(true);
+        TOSS.beforeLookup(
+                () -> {
+                    if (first.getAndSet(false)) {
+                        recoverAfter(Duration.ofMinutes(1));
+                    }
+                });
+
+        Report report = reconcile();
+
+        assertThat(report).isEqualTo(new Report(true, 1, 0, 0));
+        assertThat(issues()).isEmpty();
+        assertThat(ledgerRows()).isEqualTo(1);
+        assertThat(passes(A)).isEqualTo(5);
+    }
+
+    @Test
+    void 결제사가_모두_돌려준_미확정_결제는_불일치가_아니다() {
+        TOSS.faults(orderNo -> Fault.APPROVE_THEN_DROP);
+        String orderNo = order(A).orderNo();
+        String key = TOSS.authorize(orderNo, PRICE);
+        confirms.confirm(A, orderNo, key, PRICE);
+        TOSS.cancelOutside(key);
+
+        assertThat(reconcile().found()).isZero();
+
+        assertThat(issues()).isEmpty();
+        assertThat(ledgerRows()).isZero();
     }
 
     /** 방금 만든 거래가 비교 구간의 안쪽에 들도록 뒤쪽을 넉넉히 잡는다. */

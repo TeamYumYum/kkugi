@@ -107,7 +107,7 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 | `AWS_REGION` | 선택 | 아니오 | `ap-northeast-2` | S3 리전 |
 | `PHOTO_BUCKET` | 선택 | 아니오 | `kkugi-storage` | 사진 버킷. 비밀값이 아니다 |
 | `PHOTO_LOCAL_BASE_URL` | 선택 | 아니오 | `http://10.0.2.2:8080` | `LOCAL`일 때 사진 주소의 앞부분. 폰이 서버에 닿는 주소다 |
-| `PAYMENT_MODE` | 선택 | 아니오 | `OFF` | 결제사. `OFF`는 결제를 받지 않는다. `TOSS`는 토스페이먼츠 테스트 상점이고 테스트 키(`test_`)가 아니면 기동이 실패한다. `FAKE`는 `local` 프로필에서만 뜨는 가짜 결제사다(ADR-0038) |
+| `PAYMENT_MODE` | 선택 | 아니오 | `OFF` | 결제사. `OFF`는 결제를 받지 않고 남은 주문의 확인도 멈춘다. 확인 중인 주문이 없을 때 끈다. `TOSS`는 토스페이먼츠 테스트 상점이고 테스트 키(`test_`)가 아니면 기동이 실패한다. `FAKE`는 `local` 프로필에서만 뜨는 가짜 결제사다(ADR-0038) |
 | `TOSS_PAYMENTS_CLIENT_KEY` | `TOSS`이면 필수 | 아니오 | (없음) | 브라우저가 결제창을 여는 공개 키(`test_ck_`) |
 | `TOSS_PAYMENTS_SECRET_KEY` | `TOSS`이면 필수 | 예 | (없음) | 승인과 조회에 쓰는 시크릿 키(`test_sk_`) |
 | `TOSS_PAYMENTS_SECURITY_KEY` | 선택 | 예 | (없음, 없으면 웹훅을 모두 거부) | 웹훅 서명을 확인하는 보안 키. 웹훅이 없어도 복구 작업이 결제를 확정한다 |

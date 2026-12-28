@@ -1,5 +1,7 @@
 package com.ssafy.kkugi.domain.payment.application;
 
+import static com.ssafy.kkugi.global.config.SchedulingConfig.PAYMENT_SCHEDULER;
+
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.Provider;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -7,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -43,8 +47,21 @@ public class PaymentScheduler {
     private final PaymentReconciliationService reconciliation;
     private final PaymentGateway gateway;
     private final PaymentClock clock;
+    private final PaymentSettlementService settlement;
 
-    @Scheduled(cron = "2/5 * * * * *", zone = "Asia/Seoul")
+    /** 결제를 끄면 이미 승인을 부른 주문도 확인하지 못한다. 남은 주문이 있으면 알린다. */
+    @EventListener(ApplicationReadyEvent.class)
+    @SchedulerLock(name = "payment.unresolved-when-off.startup", lockAtMostFor = "PT1M")
+    public void warnUnresolvedWhenOff() {
+        if (gateway.provider() == Provider.OFF) {
+            long unresolved = settlement.countUnresolved();
+            if (unresolved > 0) {
+                log.error("결제를 껐는데 결과를 모르는 주문이 남아 있다. 다시 켜야 확정된다. count={}", unresolved);
+            }
+        }
+    }
+
+    @Scheduled(cron = "2/5 * * * * *", zone = "Asia/Seoul", scheduler = PAYMENT_SCHEDULER)
     @SchedulerLock(name = RECOVERY_LOCK, lockAtLeastFor = "PT1S", lockAtMostFor = "PT1M")
     public void recover() {
         if (gateway.provider() == Provider.OFF) {
@@ -57,13 +74,13 @@ public class PaymentScheduler {
         }
     }
 
-    @Scheduled(cron = "20 3/10 * * * *", zone = "Asia/Seoul")
+    @Scheduled(cron = "20 3/10 * * * *", zone = "Asia/Seoul", scheduler = PAYMENT_SCHEDULER)
     @SchedulerLock(name = RECONCILIATION_LOCK, lockAtMostFor = "PT10M")
     public void reconcileRecent() {
         reconcile(Duration.ofHours(2));
     }
 
-    @Scheduled(cron = "0 10 5 * * *", zone = "Asia/Seoul")
+    @Scheduled(cron = "0 10 5 * * *", zone = "Asia/Seoul", scheduler = PAYMENT_SCHEDULER)
     @SchedulerLock(name = DAILY_RECONCILIATION_LOCK, lockAtMostFor = "PT30M")
     public void reconcileDaily() {
         reconcile(Duration.ofDays(3));

@@ -14,7 +14,11 @@ public record PaymentCatalogResponse(
                 Provider provider,
         @Schema(description = "결제창을 여는 공개 키. TOSS일 때만 있다", nullable = true) String clientKey,
         @Schema(description = "상품 목록", requiredMode = Schema.RequiredMode.REQUIRED)
-                List<ProductItem> products) {
+                List<ProductItem> products,
+        @Schema(
+                        description = "승인 결과를 확인 중인 결제가 있는지. 참이면 다시 사지 않게 한다",
+                        requiredMode = Schema.RequiredMode.REQUIRED)
+                boolean checkingPayment) {
 
     static PaymentCatalogResponse from(Catalog catalog) {
         return new PaymentCatalogResponse(
@@ -22,7 +26,8 @@ public record PaymentCatalogResponse(
                 catalog.clientKey(),
                 catalog.products().stream()
                         .map(p -> new ProductItem(p.code(), p.name(), p.amount()))
-                        .toList());
+                        .toList(),
+                catalog.checkingPayment());
     }
 
     @Schema(name = "PaymentProductItem")

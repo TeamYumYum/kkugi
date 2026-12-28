@@ -73,6 +73,7 @@ public class FakeTossServer implements AutoCloseable {
     private volatile long stallMillis = 3_000;
     private volatile boolean lookupDown;
     private volatile double followUpDropRate;
+    private volatile Runnable beforeLookup = () -> {};
 
     public FakeTossServer() {
         try {
@@ -104,6 +105,7 @@ public class FakeTossServer implements AutoCloseable {
         latencyMillis = 0;
         lookupDown = false;
         followUpDropRate = 0;
+        beforeLookup = () -> {};
     }
 
     /** 주문번호마다 낼 고장을 정한다. 승인 요청이 올 때마다 부른다. */
@@ -127,6 +129,11 @@ public class FakeTossServer implements AutoCloseable {
     /** 조회와 취소 요청이 처리되지 않고 끊기는 비율. */
     public void followUpDropRate(double value) {
         followUpDropRate = value;
+    }
+
+    /** 결제 조회를 받고 답하기 전에 부른다. */
+    public void beforeLookup(Runnable hook) {
+        beforeLookup = hook;
     }
 
     /** 승인 요청을 받고 승인하기 전에 부른다. */
@@ -303,6 +310,7 @@ public class FakeTossServer implements AutoCloseable {
             send(exchange, error(500, "FAILED_INTERNAL_SYSTEM_PROCESSING"));
             return;
         }
+        beforeLookup.run();
         if (ThreadLocalRandom.current().nextDouble() < followUpDropRate) {
             return;
         }

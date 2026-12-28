@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.payment.application;
 
+import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.LookupResult;
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.LookupResult.Found;
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.LookupResult.NotFound;
@@ -35,16 +36,24 @@ public class PaymentRecoveryService {
 
     static final int BATCH_SIZE = 50;
 
+    /** 한 회차에 새 주문을 집는 시간. 작업 잠금(1분)이 끝나기 전에 다음 회차로 넘긴다. */
+    private static final Duration ROUND_BUDGET = Duration.ofSeconds(25);
+
     private final PaymentSettlementService settlement;
     private final PaymentConfirmService confirmService;
     private final PaymentGateway gateway;
     private final PaymentClock clock;
     private final PaymentMetrics metrics;
+    private final MemberOnboardingStatus members;
 
     /** 확인할 때가 된 주문을 처리한다. 한 주문이 실패해도 다음 주문을 계속한다. 확인한 주문 수를 돌려준다. */
     public int recoverDue() {
         int checked = 0;
+        long deadline = System.nanoTime() + ROUND_BUDGET.toNanos();
         for (PaymentOrder order : settlement.due(BATCH_SIZE)) {
+            if (System.nanoTime() - deadline > 0) {
+                break;
+            }
             try {
                 if (settlement.claimCheck(order)) {
                     resolve(order, PaymentSettlementSource.RECOVERY, true);
@@ -85,6 +94,8 @@ public class PaymentRecoveryService {
             case DONE -> {
                 if (!settlement.settle(order.getId(), payment, source)) {
                     settlement.keepUnknown(order.getId(), "APPROVAL_NOT_VERIFIED");
+                } else if (members.isWithdrawn(order.getMemberId())) {
+                    log.error("탈퇴한 회원의 결제가 승인돼 있다. 환불이 필요하다. orderNo={}", order.getOrderNo());
                 }
             }
             case NOT_APPROVED -> settlement.fail(order.getId(), "NOT_APPROVED");
@@ -101,7 +112,9 @@ public class PaymentRecoveryService {
             return;
         }
         LocalDateTime now = clock.now();
-        if (now.isBefore(order.getConfirmRequestedAt().plus(APPROVAL_WINDOW))) {
+        // 탈퇴한 회원의 결제를 새로 승인하면 이용권을 받을 사람이 없다. 앞선 요청이 승인됐는지만 본다
+        if (now.isBefore(order.getConfirmRequestedAt().plus(APPROVAL_WINDOW))
+                && !members.isWithdrawn(order.getMemberId())) {
             confirmService.requestApproval(order, PaymentSettlementSource.RECOVERY);
         } else if (now.isBefore(order.getConfirmRequestedAt().plus(GIVE_UP_AFTER))) {
             settlement.keepUnknown(order.getId(), reason);

@@ -3,6 +3,7 @@ package com.ssafy.kkugi.domain.payment.application;
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.Provider;
 import com.ssafy.kkugi.domain.payment.model.PaymentOrder;
 import com.ssafy.kkugi.domain.payment.model.PaymentOrderRepository;
+import com.ssafy.kkugi.domain.payment.model.PaymentOrderStatus;
 import com.ssafy.kkugi.domain.payment.model.PaymentProduct;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
@@ -37,14 +38,18 @@ public class PaymentOrderService {
         this.readTx.setReadOnly(true);
     }
 
-    /** 파는 상품과 결제창을 여는 데 필요한 값. */
-    public Catalog catalog() {
+    /** 파는 상품과 결제창을 여는 데 필요한 값. 결과를 확인 중인 결제가 있으면 함께 알려 두 번 사지 않게 한다. */
+    public Catalog catalog(Long memberId) {
         return new Catalog(
                 gateway.provider(),
                 gateway.clientKey(),
                 Arrays.stream(PaymentProduct.values())
                         .map(p -> new Product(p, p.getDisplayName(), p.getAmount()))
-                        .toList());
+                        .toList(),
+                readTx.execute(
+                        status ->
+                                orders.existsByMemberIdAndStatusIn(
+                                        memberId, PaymentOrderStatus.UNRESOLVED)));
     }
 
     /**
@@ -102,8 +107,10 @@ public class PaymentOrderService {
 
     /**
      * @param clientKey 결제창이 없는 결제사면 null
+     * @param checkingPayment 이 회원에게 승인 결과를 확인 중인 주문이 있다
      */
-    public record Catalog(Provider provider, String clientKey, List<Product> products) {}
+    public record Catalog(
+            Provider provider, String clientKey, List<Product> products, boolean checkingPayment) {}
 
     public record Product(PaymentProduct code, String name, long amount) {}
 }

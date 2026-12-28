@@ -23,6 +23,8 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, Long
 
     Optional<PaymentOrder> findByMemberIdAndClientRequestId(Long memberId, String clientRequestId);
 
+    boolean existsByMemberIdAndStatusIn(Long memberId, Collection<PaymentOrderStatus> statuses);
+
     long countByStatusIn(Collection<PaymentOrderStatus> statuses);
 
     /** 확인할 때가 된 미확정 주문. 오래 기다린 것부터 준다. */

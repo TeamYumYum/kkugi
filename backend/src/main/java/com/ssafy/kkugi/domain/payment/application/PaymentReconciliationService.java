@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.payment.application;
 
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.LookupResult.Found;
+import com.ssafy.kkugi.domain.payment.application.PaymentGateway.Payment;
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.PaymentState;
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.Transaction;
 import com.ssafy.kkugi.domain.payment.application.PaymentGateway.TransactionsResult;
@@ -18,6 +19,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -85,7 +87,12 @@ public class PaymentReconciliationService {
         for (Transaction approval : approvals) {
             PaymentLedgerEntry entry = recorded.get(approval.transactionKey());
             if (entry == null) {
-                boolean settled = settleMissing(approval);
+                Missing missing = settleMissing(approval);
+                if (missing == Missing.EXPLAINED) {
+                    resolveIfOpen(approval.transactionKey());
+                    continue;
+                }
+                boolean settled = missing == Missing.SETTLED;
                 found +=
                         record(
                                 PaymentReconciliationIssueType.INTERNAL_MISSING,
@@ -108,6 +115,7 @@ public class PaymentReconciliationService {
         }
         found += providerMissing(from, to, approvals);
         found += cancelMismatch(transactions);
+        closeSettledLater();
         metrics.openIssues(count());
         return new Report(true, transactions.size(), found, repaired);
     }
@@ -126,23 +134,71 @@ public class PaymentReconciliationService {
                                                 Function.identity())));
     }
 
+    private enum Missing {
+        /** 이번 대사가 확정했다. */
+        SETTLED,
+        /** 불일치가 아니다. 그사이 복구가 확정했거나 결제사가 돈을 모두 돌려줬다. */
+        EXPLAINED,
+        /** 사람이 확인해야 한다. */
+        OPEN
+    }
+
     /** 거래 목록만 믿지 않고 결제를 다시 조회해, 주문과 맞는 승인일 때만 확정한다. */
-    private boolean settleMissing(Transaction approval) {
-        return settlement
-                .findByOrderNo(approval.orderNo())
-                .filter(order -> order.getAmount() == approval.amount())
-                // 이미 다른 거래로 결제된 주문이면 두 번 받은 돈이다. 자동으로 정하지 않는다
-                .filter(order -> order.getApprovedAt() == null)
-                .map(
-                        order ->
-                                gateway.find(approval.paymentKey()) instanceof Found found
-                                        && approval.transactionKey()
-                                                .equals(found.payment().transactionKey())
-                                        && settlement.settle(
-                                                order.getId(),
-                                                found.payment(),
-                                                PaymentSettlementSource.RECONCILIATION))
-                .orElse(false);
+    private Missing settleMissing(Transaction approval) {
+        Payment payment =
+                gateway.find(approval.paymentKey()) instanceof Found found ? found.payment() : null;
+        if (payment != null && payment.state() == PaymentState.CANCELED) {
+            return Missing.EXPLAINED;
+        }
+        boolean settled =
+                payment != null
+                        && approval.transactionKey().equals(payment.transactionKey())
+                        && settlement
+                                .findByOrderNo(approval.orderNo())
+                                .filter(order -> order.getAmount() == approval.amount())
+                                // 이미 다른 거래로 결제된 주문이면 두 번 받은 돈이다. 자동으로 정하지 않는다
+                                .filter(order -> order.getApprovedAt() == null)
+                                .map(
+                                        order ->
+                                                settlement.settle(
+                                                        order.getId(),
+                                                        payment,
+                                                        PaymentSettlementSource.RECONCILIATION))
+                                .orElse(false);
+        if (settled) {
+            return Missing.SETTLED;
+        }
+        // 원장은 대사를 시작할 때 한 번 읽었다. 그 뒤에 복구나 웹훅이 확정했는지 다시 본다
+        return recorded(List.of(approval)).isEmpty() ? Missing.OPEN : Missing.EXPLAINED;
+    }
+
+    private void resolveIfOpen(String transactionKey) {
+        writeTx.executeWithoutResult(
+                status ->
+                        issues.findByTypeAndTransactionKey(
+                                        PaymentReconciliationIssueType.INTERNAL_MISSING,
+                                        transactionKey)
+                                .ifPresent(issue -> issue.resolve(clock.now())));
+    }
+
+    /** 원장에 없다고 남긴 뒤 복구가 확정한 거래를 닫는다. 닫지 않으면 사람이 볼 것과 섞인다. */
+    private void closeSettledLater() {
+        writeTx.executeWithoutResult(
+                status -> {
+                    Map<String, PaymentReconciliationIssue> open =
+                            issues
+                                    .findAllByTypeAndResolvedAtIsNull(
+                                            PaymentReconciliationIssueType.INTERNAL_MISSING)
+                                    .stream()
+                                    .collect(
+                                            Collectors.toMap(
+                                                    PaymentReconciliationIssue::getTransactionKey,
+                                                    Function.identity()));
+                    if (!open.isEmpty()) {
+                        ledger.findAllByTransactionKeyIn(List.copyOf(open.keySet()))
+                                .forEach(e -> open.get(e.getTransactionKey()).resolve(clock.now()));
+                    }
+                });
     }
 
     private int providerMissing(LocalDateTime from, LocalDateTime to, List<Transaction> approvals) {
@@ -197,7 +253,7 @@ public class PaymentReconciliationService {
         return found;
     }
 
-    /** 처음 찾은 불일치만 1을 돌려준다. 대사는 작업 잠금으로 한 서버만 돌므로 조회 뒤 저장으로 충분하고, 유일 키가 뒤를 받친다. */
+    /** 처음 찾은 불일치만 1을 돌려준다. 짧은 대사와 긴 대사는 잠금이 달라 겹칠 수 있고, 유일 키가 한 줄만 남긴다. */
     private int record(
             PaymentReconciliationIssueType type,
             String transactionKey,
@@ -205,35 +261,45 @@ public class PaymentReconciliationService {
             Long providerAmount,
             Long ledgerAmount,
             boolean resolved) {
-        Boolean created =
-                writeTx.execute(
-                        status -> {
-                            LocalDateTime now = clock.now();
-                            PaymentReconciliationIssue issue =
-                                    issues.findByTypeAndTransactionKey(type, transactionKey)
-                                            .orElse(null);
-                            boolean isNew = issue == null;
-                            if (isNew) {
-                                issue =
-                                        PaymentReconciliationIssue.of(
-                                                type,
-                                                transactionKey,
-                                                orderNo,
-                                                providerAmount,
-                                                ledgerAmount,
-                                                now);
-                            }
-                            if (resolved) {
-                                issue.resolve(now);
-                            }
-                            issues.save(issue);
-                            return isNew;
-                        });
+        Boolean created;
+        try {
+            created =
+                    writeTx.execute(
+                            status -> {
+                                LocalDateTime now = clock.now();
+                                PaymentReconciliationIssue issue =
+                                        issues.findByTypeAndTransactionKey(type, transactionKey)
+                                                .orElse(null);
+                                boolean isNew = issue == null;
+                                if (isNew) {
+                                    issue =
+                                            PaymentReconciliationIssue.of(
+                                                    type,
+                                                    transactionKey,
+                                                    orderNo,
+                                                    providerAmount,
+                                                    ledgerAmount,
+                                                    now);
+                                }
+                                if (resolved) {
+                                    issue.resolve(now);
+                                }
+                                issues.saveAndFlush(issue);
+                                return isNew;
+                            });
+        } catch (DataIntegrityViolationException e) {
+            // 짧은 대사와 긴 대사가 겹쳐 다른 쪽이 먼저 남겼다
+            return 0;
+        }
         if (!Boolean.TRUE.equals(created)) {
             return 0;
         }
         metrics.issue(type);
-        log.warn("결제 대사에서 불일치를 찾았다. type={}, orderNo={}, 자동 확정={}", type, orderNo, resolved);
+        if (resolved) {
+            log.warn("원장에 없던 결제를 대사가 확정했다. orderNo={}", orderNo);
+        } else {
+            log.error("결제 대사가 사람이 확인할 불일치를 찾았다. type={}, orderNo={}", type, orderNo);
+        }
         return 1;
     }
 

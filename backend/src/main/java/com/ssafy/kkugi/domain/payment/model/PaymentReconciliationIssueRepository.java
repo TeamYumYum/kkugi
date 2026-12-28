@@ -1,5 +1,6 @@
 package com.ssafy.kkugi.domain.payment.model;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -9,6 +10,9 @@ public interface PaymentReconciliationIssueRepository
 
     Optional<PaymentReconciliationIssue> findByTypeAndTransactionKey(
             PaymentReconciliationIssueType type, String transactionKey);
+
+    List<PaymentReconciliationIssue> findAllByTypeAndResolvedAtIsNull(
+            PaymentReconciliationIssueType type);
 
     long countByResolvedAtIsNull();
 }

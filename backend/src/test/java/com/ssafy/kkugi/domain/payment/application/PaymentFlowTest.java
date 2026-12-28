@@ -2,11 +2,14 @@ package com.ssafy.kkugi.domain.payment.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
 
+import com.ssafy.kkugi.domain.member.application.MemberOnboardingStatus;
 import com.ssafy.kkugi.domain.payment.FakeTossServer.Fault;
 import com.ssafy.kkugi.domain.payment.PaymentFixtures;
 import com.ssafy.kkugi.domain.payment.model.PaymentOrderStatus;
 import com.ssafy.kkugi.domain.payment.model.PaymentProduct;
+import com.ssafy.kkugi.global.config.SchedulingConfig;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.time.Duration;
@@ -14,13 +17,18 @@ import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /** 결제 플랜 T1~T7. 주문, 승인, 결과를 모르는 승인의 복구를 본다. 상태는 응답이 아니라 DB와 결제사 기록으로 확인한다. */
 class PaymentFlowTest extends PaymentFixtures {
 
     @Autowired PaymentSettlementService settlement;
+    @Autowired ApplicationContext context;
+    @MockitoSpyBean MemberOnboardingStatus members;
 
     @Test
     void 같은_등록_키로_두_번_주문하면_주문은_하나다() {
@@ -104,6 +112,63 @@ class PaymentFlowTest extends PaymentFixtures {
 
         assertThat(orderStatus(second.orderNo())).isEqualTo("READY");
         assertThat(passes(A)).isEqualTo(5);
+    }
+
+    @Test
+    void 승인_전에_탈퇴한_회원의_결제는_새로_승인하지_않는다() {
+        TOSS.faults(orderNo -> Fault.DROP);
+        PaymentOrderView order = order(A);
+        confirms.confirm(A, order.orderNo(), TOSS.authorize(order.orderNo(), PRICE), PRICE);
+        TOSS.faults(orderNo -> Fault.NONE);
+        given(members.isWithdrawn(A)).willReturn(true);
+
+        recoverAfter(Duration.ofMinutes(1));
+        assertThat(orderStatus(order.orderNo())).isEqualTo("UNKNOWN");
+        recoverAfter(Duration.ofMinutes(40));
+
+        assertThat(orderStatus(order.orderNo())).isEqualTo("FAILED");
+        assertThat(TOSS.approvals()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ABORTED, FAILED",
+        "EXPIRED, FAILED",
+        "CANCELED, FAILED",
+        "PARTIAL_CANCELED, UNKNOWN",
+        "WAITING_FOR_DEPOSIT, UNKNOWN"
+    })
+    void 복구는_돈이_남지_않은_상태만_실패로_닫는다(String providerStatus, String expected) {
+        TOSS.faults(orderNo -> Fault.DROP);
+        PaymentOrderView order = order(A);
+        String key = TOSS.authorize(order.orderNo(), PRICE);
+        confirms.confirm(A, order.orderNo(), key, PRICE);
+        TOSS.state(key, providerStatus);
+
+        recoverAfter(Duration.ofMinutes(1));
+
+        assertThat(orderStatus(order.orderNo())).isEqualTo(expected);
+        assertThat(ledgerRows()).isZero();
+    }
+
+    @Test
+    void 확인_중인_결제가_있는_회원에게만_알린다() {
+        TOSS.faults(orderNo -> Fault.APPROVE_THEN_DROP);
+        PaymentOrderView order = order(A);
+        assertThat(orders.catalog(A).checkingPayment()).isFalse();
+        confirms.confirm(A, order.orderNo(), TOSS.authorize(order.orderNo(), PRICE), PRICE);
+
+        assertThat(orders.catalog(A).checkingPayment()).isTrue();
+        assertThat(orders.catalog(B).checkingPayment()).isFalse();
+        recoverAfter(Duration.ofMinutes(1));
+        assertThat(orders.catalog(A).checkingPayment()).isFalse();
+    }
+
+    @Test
+    void 결제_작업은_따로_돌고_다른_작업은_기본_스케줄러에_남는다() {
+        assertThat(context.containsBean("taskScheduler")).isTrue();
+        assertThat(context.getBean(SchedulingConfig.PAYMENT_SCHEDULER))
+                .isNotSameAs(context.getBean("taskScheduler"));
     }
 
     @Test
