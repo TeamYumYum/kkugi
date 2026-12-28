@@ -207,7 +207,7 @@ class OnboardingKafkaMysqlIT {
         await().untilAsserted(() -> assertThat(unprocessed()).isZero());
     }
 
-    // T14. 한 회차 상한을 넘는 줄도 순서대로 모두 보내고, 두 서버가 함께 보내도 같은 줄을 나눠 갖는다
+    // T14. 한 회차 상한을 넘는 줄도 모두 보내고, 두 서버가 함께 보내도 같은 줄을 나눠 갖는다
     @Test
     void 두_서버가_함께_보내도_한_줄은_한_번만_차지한다() throws Exception {
         // 이미 처리한 이벤트를 쓴다. 처리할 수 없는 이벤트를 쓰면 재시도가 토픽에 밀려 다른 테스트를 막는다

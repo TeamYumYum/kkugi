@@ -71,6 +71,7 @@
 | [ADR-0035](0035-durable-domain-event-publication.md) | 유실되면 안 되는 도메인 이벤트는 발행 기록을 저장과 함께 커밋하고 릴레이가 다시 전달한다 | 채택 |
 | [ADR-0036](0036-xai-provider-and-lcel-chat-orchestration.md) | 영양 채팅에 xAI 공급자를 더하고 v2 처리 순서를 플래그 뒤 LangChain LCEL로 옮긴다 | 채택 |
 | [ADR-0037](0037-rag-lcel-canary-rollout.md) | 영양 채팅 v2의 LCEL 전환을 요청 비율로 나눠 올리고 경로별 지표로 판단한다 | 채택 |
+| [ADR-0036](0036-onboarding-events-over-kafka.md) | 요청 스레드에서 이벤트 핸들러를 실행하지 않고, 온보딩 완료는 Kafka로 전달할 수 있게 한다 | 제안 |
 
 ADR-0015의 주 마감 후 운동 스트릭 증가와 주간 재판정 미결은 ADR-0029가 부분 대체한다. Coaching의 목표 판정·Growth의 보상 계산 책임은 유지하므로 ADR-0015의 상태는 바꾸지 않는다.
 
