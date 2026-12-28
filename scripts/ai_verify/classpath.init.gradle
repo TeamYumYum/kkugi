@@ -1,0 +1,31 @@
+// 저장소의 build.gradle을 바꾸지 않고 테스트 실행에 필요한 경로를 꺼낸다. mutants.py가 --init-script로 넣는다.
+allprojects {
+    afterEvaluate {
+        if (!plugins.hasPlugin('java')) return
+        configurations {
+            aiVerifyConsole {
+                extendsFrom configurations.testRuntimeClasspath
+                canBeConsumed = false
+                canBeResolved = true
+            }
+        }
+        dependencies {
+            aiVerifyConsole 'org.junit.platform:junit-platform-console' // 버전은 Boot BOM이 정한다
+        }
+        tasks.register('aiVerifyClasspath') {
+            dependsOn 'testClasses'
+            def runtime = sourceSets.test.runtimeClasspath
+            def console = configurations.aiVerifyConsole
+            def processors = configurations.annotationProcessor
+            def compile = sourceSets.main.compileClasspath
+            def out = layout.buildDirectory.file('ai-verify-classpath.json')
+            doLast {
+                out.get().asFile.text = groovy.json.JsonOutput.toJson([
+                    runtime   : (runtime.files + console.files).unique()*.path,
+                    compile   : compile.files*.path,
+                    processors: processors.files*.path,
+                ])
+            }
+        }
+    }
+}
