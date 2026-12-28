@@ -40,17 +40,17 @@ public class WeightRecordWriter {
     }
 
     /**
-     * 그날 기록이 없을 때만 시작 체중을 기록한다. 있으면 회원이 이미 입력한 값이므로 그대로 둔다. 온보딩이 커밋된 뒤 이벤트에서 부르므로 {@link
+     * 온보딩한 날의 기록이 없을 때만 시작 체중을 기록한다. 있으면 회원이 이미 입력한 값이므로 그대로 둔다. 온보딩이 커밋된 뒤 이벤트에서 부르므로 {@link
      * CoachingPlanWriter}와 같이 항상 새 트랜잭션을 연다.
      *
      * @return 새로 기록했으면 true
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public boolean recordStartIfAbsent(long memberId, WeightKg weight, LocalDate today) {
-        if (repository.findByMemberIdAndRecordedOn(memberId, today).isPresent()) {
+    public boolean recordStartIfAbsent(long memberId, WeightKg weight, LocalDate onboardedOn) {
+        if (repository.findByMemberIdAndRecordedOn(memberId, onboardedOn).isPresent()) {
             return false;
         }
-        repository.saveAndFlush(WeightRecord.startWeight(memberId, weight, today));
+        repository.saveAndFlush(WeightRecord.startWeight(memberId, weight, onboardedOn));
         return true;
     }
 }

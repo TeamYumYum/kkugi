@@ -110,7 +110,22 @@ class WeightRecordOnboardingTest {
                         weightRecordWriter.recordStartIfAbsent(
                                 memberId, WeightKg.of(new BigDecimal("70.0")), today))
                 .isFalse();
-        assertThat(startWeightService.recordStartWeight(memberId)).isFalse();
+        assertThat(startWeightService.recordStartWeight(memberId, today)).isFalse();
+    }
+
+    // ADR-0036 T4. 다음 날 다시 전달되어도 시작 체중은 온보딩한 날의 한 건이다
+    @Test
+    void redeliveryOnLaterDayKeepsOnboardingDateRecord() {
+        jdbcTemplate.update("delete from weight_record where member_id = ?", memberId);
+        LocalDate onboardedOn = today.minusDays(1);
+
+        handler.on(new MemberOnboarded(memberId, onboardedOn));
+        handler.on(new MemberOnboarded(memberId, onboardedOn));
+
+        assertThat(recordsOfMember())
+                .singleElement()
+                .extracting(WeightRecord::getRecordedOn)
+                .isEqualTo(onboardedOn);
     }
 
     @Test
@@ -122,7 +137,7 @@ class WeightRecordOnboardingTest {
         handler.on(new MemberOnboarded(memberId, today));
         EventExecutorIdle.waitFor(eventExecutor);
 
-        assertThat(startWeightService.recordStartWeight(memberId)).isFalse();
+        assertThat(startWeightService.recordStartWeight(memberId, today)).isFalse();
         assertThat(recordsOfMember())
                 .singleElement()
                 .satisfies(
