@@ -33,7 +33,7 @@ import org.hibernate.type.SqlTypes;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AiRoutineRecommendation {
-    /** 한 주에 받을 수 있는 횟수(REQ-WORKOUT-01). */
+    /** 한 주에 무료로 받을 수 있는 횟수(REQ-WORKOUT-01). 더 받으려면 이용권을 쓴다(ADR-0038). */
     public static final int WEEKLY_LIMIT = 5;
 
     @Id
@@ -47,7 +47,7 @@ public class AiRoutineRecommendation {
     @Column(name = "week_start_date", nullable = false, updatable = false)
     private LocalDate weekStartDate;
 
-    /** 그 주 안의 순번. 1부터 {@link #WEEKLY_LIMIT}까지다. */
+    /** 그 주 안의 순번. 1부터 {@link #WEEKLY_LIMIT}까지는 무료이고 그 뒤는 이용권으로 받은 것이다. */
     @Column(nullable = false, updatable = false)
     private int ordinal;
 
@@ -76,7 +76,6 @@ public class AiRoutineRecommendation {
                 || weekStartDate == null
                 || weekStartDate.getDayOfWeek() != DayOfWeek.MONDAY
                 || ordinal < 1
-                || ordinal > WEEKLY_LIMIT
                 || routines == null
                 || routines.isEmpty()
                 || createdAt == null) {

@@ -23,11 +23,13 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /** 플랜 S15P31E101-284 인수 테스트 T1~T8과 S15P31E101-573 T18. 실제 H2에 쓰고 지운다. */
 class WorkoutMemberDataEraserTest extends WorkoutWithdrawalFixtures {
 
+    @Autowired AiRoutinePassService passes;
     @MockitoSpyBean RoutineRepository routineRepository;
     @MockitoSpyBean AiRoutineRecommendationRepository aiRecommendations;
     @MockitoSpyBean AiRoutineRecommendationJobRepository aiRecommendationJobs;
@@ -66,6 +68,24 @@ class WorkoutMemberDataEraserTest extends WorkoutWithdrawalFixtures {
         assertThat(recordIds(MEMBER_B)).isEqualTo(recordsBefore);
         assertThat(recordQueries.get(MEMBER_B, recordsBefore.getFirst()).content())
                 .isEqualTo(detailBefore);
+    }
+
+    @Test
+    void 탈퇴_회원의_이용권과_이력도_지운다() {
+        passes.grant(MEMBER_A, 38_901L, 5);
+        passes.grant(MEMBER_B, 38_902L, 5);
+
+        eraser.erase(MEMBER_A);
+
+        assertThat(passes.balance(MEMBER_A)).isZero();
+        assertThat(passes.balance(MEMBER_B)).isEqualTo(5);
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from ai_routine_pass_entry where member_id = ?",
+                                Long.class,
+                                MEMBER_A))
+                .isZero();
+        eraser.erase(MEMBER_B);
     }
 
     @Test

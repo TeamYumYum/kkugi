@@ -35,6 +35,7 @@ public class AiRoutineRecommendationJobService {
     private final AiRoutineRecommendationJobRepository jobs;
     private final AiRoutineRecommendationRepository recommendations;
     private final AiRoutineRecommendationEngine engine;
+    private final AiRoutinePassService passes;
     private final ObjectProvider<AiRoutineRecommendationWakeup> wakeups;
     private final TransactionTemplate writeTx;
     private final TransactionTemplate readTx;
@@ -43,11 +44,13 @@ public class AiRoutineRecommendationJobService {
             AiRoutineRecommendationJobRepository jobs,
             AiRoutineRecommendationRepository recommendations,
             AiRoutineRecommendationEngine engine,
+            AiRoutinePassService passes,
             ObjectProvider<AiRoutineRecommendationWakeup> wakeups,
             PlatformTransactionManager transactionManager) {
         this.jobs = jobs;
         this.recommendations = recommendations;
         this.engine = engine;
+        this.passes = passes;
         this.wakeups = wakeups;
         this.writeTx = new TransactionTemplate(transactionManager);
         this.readTx = new TransactionTemplate(transactionManager);
@@ -101,7 +104,9 @@ public class AiRoutineRecommendationJobService {
         }
         long active = jobs.countActiveByMemberId(memberId);
         long saved = recommendations.countByMemberIdAndWeekStartDate(memberId, engine.weekStart());
-        if (saved + active >= AiRoutineRecommendation.WEEKLY_LIMIT) {
+        // 무료 5회를 먼저 쓰고, 다 쓴 뒤에는 이용권을 한 장 쓴다(ADR-0038)
+        boolean needsPass = saved + active >= AiRoutineRecommendation.WEEKLY_LIMIT;
+        if (needsPass && passes.balance(memberId) == 0) {
             throw new BusinessException(ErrorCode.WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED);
         }
         if (active > 0) {
@@ -116,6 +121,10 @@ public class AiRoutineRecommendationJobService {
                                 AiRoutineRecommendationSurveys.toMap(survey),
                                 weightKg,
                                 engine.now()));
+        if (needsPass && !passes.use(memberId, job.getId())) {
+            // 잔액을 본 뒤 다른 요청이 마지막 이용권을 썼다. 작업 등록도 함께 되돌린다
+            throw new BusinessException(ErrorCode.WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED);
+        }
         return view(job);
     }
 
