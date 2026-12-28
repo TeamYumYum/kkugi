@@ -7,7 +7,7 @@ JAR=$1 NAME=$2; shift 2; D=$HERE/out/$NAME; rm -rf "$D"; mkdir -p "$D"; chmod 77
 JAVA=${JAVA_BIN:-$(dirname "$(readlink -f "$(command -v java)")")}
 docker rm -fv kkugi-exp-mysql kkugi-exp-redis kkugi-exp-kafka >/dev/null 2>&1
 KARGS=()
-if [ -n "${KAFKA:-}" ]; then $HERE/kafka.sh; KARGS=(--kkugi.event.kafka.enabled=true --kkugi.event.kafka.bootstrap-servers=127.0.0.1:19092); fi
+if [ -n "${KAFKA:-}" ]; then "$HERE"/kafka.sh || exit 1; KARGS=(--kkugi.event.kafka.enabled=true --kkugi.event.kafka.bootstrap-servers=127.0.0.1:19092); fi
 docker run -d --name kkugi-exp-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD=pw -e MYSQL_DATABASE=nyamnyam -e TZ=Asia/Seoul mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci >/dev/null
 docker run -d --name kkugi-exp-redis -p 127.0.0.1:16379:6379 redis:7.4-alpine >/dev/null
 sql(){ docker exec -e MYSQL_PWD=pw kkugi-exp-mysql mysql -h127.0.0.1 -uroot -N -B nyamnyam -e "$1" 2>/dev/null; }

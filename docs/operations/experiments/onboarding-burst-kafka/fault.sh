@@ -11,7 +11,7 @@ JAVA=${JAVA_BIN:-$(dirname "$(readlink -f "$(command -v java)")")}
 docker rm -fv kkugi-exp-mysql kkugi-exp-redis kkugi-exp-kafka >/dev/null 2>&1
 docker run -d --name kkugi-exp-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD=pw -e MYSQL_DATABASE=nyamnyam -e TZ=Asia/Seoul mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci >/dev/null
 docker run -d --name kkugi-exp-redis -p 127.0.0.1:16379:6379 redis:7.4-alpine >/dev/null
-KARGS=(); [ -n "${KAFKA:-}" ] && { $HERE/kafka.sh; KARGS=(--kkugi.event.kafka.enabled=true --kkugi.event.kafka.bootstrap-servers=127.0.0.1:19092); }
+KARGS=(); [ -n "${KAFKA:-}" ] && { "$HERE"/kafka.sh || exit 1; KARGS=(--kkugi.event.kafka.enabled=true --kkugi.event.kafka.bootstrap-servers=127.0.0.1:19092); }
 sql(){ docker exec -e MYSQL_PWD=pw kkugi-exp-mysql mysql -h127.0.0.1 -uroot -N -B nyamnyam -e "$1" 2>/dev/null; }
 until sql 'select 1' >/dev/null; do sleep 1; done
 app(){ env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS DB_PORT=13306 DB_USERNAME=root DB_PASSWORD=pw REDIS_PORT=16379 AUTH_DEV_LOGIN_ENABLED=true \
