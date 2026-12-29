@@ -85,9 +85,10 @@ public class AsyncEventConfig {
     }
 
     /**
-     * 대기열이 꽉 찼음을 남기고, 넣은 스레드가 직접 실행한다. JDK {@code CallerRunsPolicy}는 종료 중이면 작업을 버린다. 그런데 일반 핸들러 가운데
-     * 버려지면 되살릴 경로가 없는 작업({@code MemberOnboardedHandler}의 성장 시작)이 있으므로 종료 중에도 직접 실행한다. 내구 핸들러의 전달은
-     * 버려져도 릴레이가 다시 전달하지만, 이 실행기는 작업을 가리지 않는다(S15P31E101-815).
+     * 대기열이 꽉 찼음을 남기고, 넣은 스레드가 직접 실행한다. JDK {@code CallerRunsPolicy}는 종료 중이면 작업을 버리지만, 여기서는 종료 중에도
+     * 직접 실행한다. 지금 남은 일반 핸들러의 작업은 버려져도 되살릴 경로가 있거나 유실을 허용하고, 내구 핸들러의 전달은 릴레이가 다시
+     * 전달한다(S15P31E101-816, {@code docs/design/in-memory-work-loss.md}). 종료 중의 동작을 바꿀지는
+     * S15P31E101-817에서 판단한다.
      */
     static final class WarnAndCallerRuns extends ThreadPoolExecutor.CallerRunsPolicy {
 

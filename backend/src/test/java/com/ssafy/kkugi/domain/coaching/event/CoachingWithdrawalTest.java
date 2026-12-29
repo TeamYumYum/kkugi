@@ -37,6 +37,7 @@ import com.ssafy.kkugi.domain.member.application.SocialIdentity;
 import com.ssafy.kkugi.domain.member.event.MemberWithdrawn;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -102,6 +103,7 @@ class CoachingWithdrawalTest {
         eraser.erase(A);
         eraser.erase(B);
         if (realMember != null) {
+            GrowthStartPublications.deleteAfterIdle(jdbcTemplate, eventExecutor, realMember);
             eraser.erase(realMember);
         }
     }

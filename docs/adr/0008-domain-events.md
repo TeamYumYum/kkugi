@@ -31,7 +31,7 @@ MVP 이벤트 목록(초안):
 
 | 이벤트 | 발행 | 구독 |
 |---|---|---|
-| `MemberOnboarded` | Member | Coaching(Program 생성), Growth(초기 Nyam) |
+| `MemberOnboarded` | Member | Coaching `CoachingPlanOnboardingHandler`(Program 생성)·`WeightRecordOnboardingHandler`(첫 체중 기록), Growth `MemberOnboardedHandler`(`growth.start-on-member-onboarded`, 꾸기 시작). `DurableEventPublisher`로 발행하고, 회원 ID와 온보딩 날짜를 싣는다. 내구 핸들러는 Growth뿐이고 Coaching 둘은 일반 핸들러다(S15P31E101-816). 회원 하나에 한 번 발행한다 |
 | `MemberWithdrawn` | Member | Meal `MealWithdrawalHandler`(사진 인식과 사진 식사의 회원 ID 삭제, 그 밖의 식사 삭제, S15P31E101-283), Workout `WorkoutWithdrawalHandler`(운동 기록·루틴·일정 삭제, S15P31E101-284), Coaching `CoachingWithdrawalHandler`·Growth `GrowthWithdrawalHandler`(자기 데이터 삭제, S15P31E101-285). 회원 하나에 한 번 발행한다(S15P31E101-282). 핸들러마다 새 트랜잭션에서 처리하고, 실패하면 회원 ID와 함께 로그만 남긴다. 탈퇴 직전에 시작해 늦게 커밋된 쓰기의 행과 핸들러 실패로 남은 행은 S15P31E101-290의 정리 배치가 처리한다 |
 | `MealRecorded` | Meal | Growth `RecordBadgeAwardHandler`(`growth.badge-award-on-meal-recorded`, 식단 첫 기록 뱃지와 누적 단백질 뱃지 지급, S15P31E101-790). 새 식사를 저장했을 때만 `DurableEventPublisher`로 발행한다. 초안의 Coaching(오늘 칼로리·마지막 끼니 조건) 구독과 Growth XP·Streak 구독은 아직 없다 |
 | `MealChanged` | Meal | Growth `RecordBadgeAwardHandler`(`growth.badge-award-on-meal-changed`, 누적 단백질 뱃지 지급, S15P31E101-790). 식사 수정과 높은 저장 순번의 재전송에서 `DurableEventPublisher`로 발행한다. 같거나 낮은 순번의 재전송과 거절된 수정에는 발행하지 않는다 |

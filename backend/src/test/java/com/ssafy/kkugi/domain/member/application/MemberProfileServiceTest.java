@@ -15,6 +15,7 @@ import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +71,11 @@ class MemberProfileServiceTest {
         onboardingService.completeOnboarding(memberId, onboarding("70", "175"));
         EventExecutorIdle.waitFor(eventExecutor);
         listener.received.clear();
+    }
+
+    @AfterEach
+    void removePublications() {
+        GrowthStartPublications.deleteAfterIdle(jdbcTemplate, eventExecutor, memberId);
     }
 
     @Test

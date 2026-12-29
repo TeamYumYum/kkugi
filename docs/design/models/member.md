@@ -91,7 +91,7 @@ Coaching·Growth로 나가는 사실과 조회는 구현되어 있다. 이 문�
 - 다른 애그리거트 참조: 없다.
 - 시점 값 보관: 없다. Coaching이 코칭 계획을 만들 때 프로필을 읽어 시점 값으로 보관한다([Coaching 모델](./coaching.md) 5장).
 - 알릴 사실과 결과:
-  - 온보딩을 마쳤다는 사실. Coaching은 코칭 계획을 만든다(REQ-COACH-01). Growth는 꾸기를 시작한다(REQ-GROWTH-01). 이 사실에는 회원 ID만 싣는다. 받는 쪽은 필요한 값을 조회한다(Member·Coaching 관리자 합의, 2026-10-15) `구현됨`
+  - 온보딩을 마쳤다는 사실. Coaching은 코칭 계획을 만든다(REQ-COACH-01). Growth는 꾸기를 시작한다(REQ-GROWTH-01). 이 사실에는 회원 ID와 온보딩 날짜(`onboardedOn`, 한국 시간)를 싣는다. 온보딩 날짜는 Growth가 늦게 받아도 시작일이 밀리지 않게 하려고 S15P31E101-816에서 더했다. 그 밖의 값은 받는 쪽이 조회한다(Member·Coaching 관리자 합의, 2026-10-15) `구현됨`
   - 프로필이 바뀌었다는 사실. 건강 목표나 신체 정보가 실제로 바뀐 경우에만 알린다. Coaching이 재계산 대기를 켠다(Q-MEMBER-08, REQ-COACH-17) `구현됨`
   - 프로필 조회. Coaching이 성별, 생년월일, 키, 시작 체중(`startWeightKg`), 건강 목표, 활동량을 읽는다. 닉네임은 내보내지 않는다(컨텍스트 맵 Member → Coaching) `구현됨`
   - 최근 탈퇴한 회원 조회(`WithdrawnMembers.idsInCleanupWindow`). 최근 7일 안에 탈퇴한 회원의 ID만 돌려준다. Meal·Workout·Coaching·Growth의 정리 작업은 매일 이 조회로 대상을 읽는다. 그리고 자기 데이터를 다시 정리한다. 7일은 이 조회 한 곳에만 둔다(S15P31E101-290) `구현됨`

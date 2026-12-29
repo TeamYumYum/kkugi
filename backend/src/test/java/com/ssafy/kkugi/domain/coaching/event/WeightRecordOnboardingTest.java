@@ -21,6 +21,7 @@ import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
+import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -80,6 +81,7 @@ class WeightRecordOnboardingTest {
 
     @AfterEach
     void removeRecordsAndPlan() {
+        GrowthStartPublications.deleteAfterIdle(jdbcTemplate, eventExecutor, memberId);
         jdbcTemplate.update("delete from weight_record where member_id = ?", memberId);
         planRepository.findByMemberIdAndEndedOnIsNull(memberId).ifPresent(planRepository::delete);
     }
@@ -99,7 +101,7 @@ class WeightRecordOnboardingTest {
     void duplicateEventKeepsOneRecord() {
         Long firstId = recordsOfMember().getFirst().getId();
 
-        handler.on(new MemberOnboarded(memberId));
+        handler.on(new MemberOnboarded(memberId, today));
         EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(recordsOfMember()).extracting(WeightRecord::getId).containsExactly(firstId);
@@ -117,7 +119,7 @@ class WeightRecordOnboardingTest {
         weightRecords.saveAndFlush(
                 WeightRecord.record(memberId, today, WeightKg.of(new BigDecimal("65.0")), today));
 
-        handler.on(new MemberOnboarded(memberId));
+        handler.on(new MemberOnboarded(memberId, today));
         EventExecutorIdle.waitFor(eventExecutor);
 
         assertThat(startWeightService.recordStartWeight(memberId)).isFalse();
