@@ -1,0 +1,134 @@
+# GitHub PR의 backend 검사. 설명은 infra/README.md CI 절의 "GitHub Actions".
+# Secret을 쓰지 않는다. fork PR도 이 검사를 돌리므로 pull_request_target으로 바꾸지 않는다.
+name: backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # PR은 새 커밋이 오면 앞 실행을 취소한다. main은 커밋마다 끝까지 돌린다.
+  group: backend-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # 워크플로에 paths를 걸면 backend를 바꾸지 않은 PR에서 필수 검사가 끝나지 않는다. 그래서 여기서 판단한다.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.detect.outputs.backend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: detect
+        # PR의 HEAD는 main과 합친 커밋이라 첫 부모와 비교하면 이 PR의 변경만 나온다. main의 squash 커밋도 같다.
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if grep -qE '^(backend/|contracts/|\.github/workflows/backend\.yml$)' <<< "$files"; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: 기본 빌드와 계약 검사
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: 기본 빌드
+        working-directory: backend
+        run: ./gradlew build --console=plain
+      # 원본을 지운 뒤 생성해서, 내보내기 테스트가 건너뛰어지면 옛 파일로 통과하지 않게 한다.
+      - name: 계약 검사
+        run: |
+          rm contracts/openapi.json
+          (cd backend && KKUGI_EXPORT_OPENAPI=true ./gradlew test --tests com.ssafy.kkugi.contract.OpenApiContractExportTest --rerun --console=plain)
+          if ! git diff --exit-code -- contracts/openapi.json; then
+            echo "::error::contracts/openapi.json이 backend 코드와 다르다. python scripts/contracts/generate_openapi.py로 다시 생성해 커밋한다"
+            exit 1
+          fi
+      - name: 실패한 테스트 보고서 올리기
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-reports
+          path: backend/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # 잠금, 유일 키, 이벤트 전달을 운영과 같은 MySQL, Kafka, Redis로 본다. 기본 빌드의 H2로는 드러나지 않는 결함이 있다.
+  concurrency-tests:
+    name: MySQL·Kafka·Redis 테스트
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: 통합 테스트
+        working-directory: backend
+        run: ./gradlew mysqlTest --console=plain
+      - name: 실제로 돈 테스트 수 확인
+        run: |
+          python3 - <<'PY'
+          import glob, sys
+          import xml.etree.ElementTree as ET
+          suites = [ET.parse(p).getroot() for p in glob.glob("backend/build/test-results/mysqlTest/*.xml")]
+          total = sum(int(s.get("tests")) for s in suites)
+          skipped = sum(int(s.get("skipped")) for s in suites)
+          print(f"통합 테스트 {total}건, 건너뜀 {skipped}건")
+          if total == 0 or skipped:
+              sys.exit("::error::통합 테스트가 돌지 않았거나 일부를 건너뛰었다")
+          PY
+      - name: 실패한 테스트 보고서 올리기
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: concurrency-reports
+          path: backend/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # main의 병합 조건은 이 작업 하나다. 건너뛴 작업은 GitHub가 성공으로 보므로 결과를 직접 확인한다.
+  backend-gate:
+    needs: [changes, build, concurrency-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          BACKEND: ${{ needs.changes.outputs.backend }}
+          BUILD: ${{ needs.build.result }}
+          CONCURRENCY: ${{ needs.concurrency-tests.result }}
+        run: |
+          echo "changes=$CHANGES backend=$BACKEND build=$BUILD concurrency=$CONCURRENCY"
+          case "$CHANGES/$BACKEND/$BUILD/$CONCURRENCY" in
+            success/true/success/success) echo "backend 검사를 통과했다" ;;
+            success/false/skipped/skipped) echo "backend 변경이 없다" ;;
+            *) echo "::error::backend 검사가 실패했거나 끝나지 않았다"; exit 1 ;;
+          esac

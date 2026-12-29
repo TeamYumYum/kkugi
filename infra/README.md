@@ -332,6 +332,19 @@ docker compose --env-file infra/.env logs nginx | grep swagger-auth
 GitLab CI/CD를 쓴다([ADR-0027](../docs/adr/0027-server-layout.md)). lab.ssafy.com에는 이 프로젝트가 쓸 공용 Runner가 없어(S15P31E101-226) Runner를 직접 둔다.
 검증은 데이터 서버(16GB)의 Runner(S15P31E101-229)와 팀원 노트북의 android Runner(S15P31E101-386, 아래 android Runner 절)가 맡는다. 배포는 앱 서버의 배포 전용 Runner(S15P31E101-244)가 맡는다. CI 정의(`.gitlab-ci.yml`)는 엄격 트리거다.
 
+### GitHub Actions (`.github/workflows/backend.yml`)
+
+GitHub PR과 `main` 푸시에서 backend만 검사한다. web, android, ai, ml 검사와 배포는 여기에 없다.
+
+| 작업 | 하는 일 |
+|---|---|
+| `changes` | `backend/`, `contracts/`, 이 워크플로가 바뀌었는지 본다. 바뀌지 않았으면 아래 두 작업을 건너뛴다 |
+| `build` | `./gradlew build`를 돌리고 `contracts/openapi.json`을 다시 생성해 커밋된 파일과 비교한다 |
+| `concurrency-tests` | `./gradlew mysqlTest`로 잠금, 유일 키, 이벤트 전달을 실제 MySQL, Kafka, Redis에서 본다. 돈 테스트가 없거나 건너뛴 테스트가 있으면 실패한다 |
+| `backend-gate` | 앞 작업의 결과를 모은다. `main`의 필수 검사로는 이 작업 하나만 지정한다 |
+
+Secret을 쓰지 않고 토큰은 읽기 권한만 가진다. action은 커밋 SHA로 고정한다. 버전을 올릴 때는 SHA와 옆의 버전 주석을 함께 고친다.
+
 ### 파이프라인 (`.gitlab-ci.yml`)
 
 | 단계 | 작업 | 언제 | 어디서 |
