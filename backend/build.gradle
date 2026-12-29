@@ -88,6 +88,7 @@ tasks.named('test') {
         excludeTags 'rewardCrash'
         excludeTags 'mealConcurrency1m'
         excludeTags 'paymentExperiment'
+        excludeTags 'invariant'
     }
     maxHeapSize = '2g'
     testLogging {
@@ -106,6 +107,7 @@ tasks.register('mysqlTest', Test) {
         excludeTags 'rewardCrash'
         excludeTags 'mealConcurrency1m'
         excludeTags 'paymentExperiment'
+        excludeTags 'invariant'
     }
     maxHeapSize = '1g'
     shouldRunAfter tasks.named('test')
@@ -186,4 +188,19 @@ tasks.register('mealConcurrency1mTest', Test) {
         events 'failed'
         exceptionFormat 'full'
     }
+}
+
+tasks.register('invariantTest', Test) {
+    description = '두 작업의 실행 순서를 모두 돌려 서비스 불변식을 확인하는 전수 검사(Docker 필요)'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'invariant'
+    }
+    maxHeapSize = '1500m'
+    maxParallelForks = (System.getProperty('invariant.forks') ?: '3') as int
+    systemProperty 'invariant.bound', System.getProperty('invariant.bound') ?: '2'
+    systemProperty 'invariant.limit', System.getProperty('invariant.limit') ?: '1000000'
+    outputs.upToDateWhen { false }
 }
