@@ -179,6 +179,30 @@ class NutritionChatViewModelTest {
             assertTrue(vm.uiState.value.loginRequired)
         }
 
+    /** S15P31E101-726. 자료 준비 중 실패는 그대로 다시 보낼 수 있고, 시간 초과는 질문을 나누도록 다시 보내기를 주지 않는다 */
+    @Test fun onlyTransientFailuresAreResendable() =
+        runTest(dispatcher) {
+            val repo = Repo(flowOf(ChatUpdate.Failed(ChatFailure.NotReady)))
+            val vm = NutritionChatViewModel(repo)
+            vm.onDraftChanged("질문")
+            vm.onSend()
+            advanceUntilIdle()
+            assertTrue(
+                vm.uiState.value.turns
+                    .last()
+                    .resendable,
+            )
+            repo.response = flowOf(ChatUpdate.Failed(ChatFailure.Timeout))
+            vm.onDraftChanged("질문")
+            vm.onSend()
+            advanceUntilIdle()
+            assertFalse(
+                vm.uiState.value.turns
+                    .last()
+                    .resendable,
+            )
+        }
+
     @Test fun suggestionIsSentAsAQuestion() =
         runTest(dispatcher) {
             val repo = Repo(flowOf(ChatUpdate.Answer(claim), ChatUpdate.Done("")))

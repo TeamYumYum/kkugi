@@ -65,7 +65,14 @@ class NutritionChatViewModel
                                         id,
                                     ) { it.copy(state = ChatReplyState.Completed, clarification = update.clarification) }
                                 is ChatUpdate.Failed -> {
-                                    change(id) { it.copy(state = ChatReplyState.Failed, notice = message(update.reason)) }
+                                    change(id) {
+                                        it.copy(
+                                            state = ChatReplyState.Failed,
+                                            notice = message(update.reason),
+                                            resendable =
+                                                update.reason in RESENDABLE,
+                                        )
+                                    }
                                     state.update {
                                         it.copy(
                                             loginRequired = update.reason == ChatFailure.Login,
@@ -79,14 +86,14 @@ class NutritionChatViewModel
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        change(id) { it.copy(state = ChatReplyState.Failed, notice = message(ChatFailure.Other)) }
+                        change(id) { it.copy(state = ChatReplyState.Failed, notice = message(ChatFailure.Other), resendable = true) }
                     } finally {
                         if (currentId == id) {
                             change(id) {
                                 if (it.state ==
                                     ChatReplyState.Generating
                                 ) {
-                                    it.copy(state = ChatReplyState.Failed, notice = message(ChatFailure.Other))
+                                    it.copy(state = ChatReplyState.Failed, notice = message(ChatFailure.Other), resendable = true)
                                 } else {
                                     it
                                 }
@@ -128,3 +135,5 @@ class NutritionChatViewModel
                 ChatFailure.Other -> "답변을 완료하지 못했어요. 다시 질문해 주세요."
             }
     }
+
+private val RESENDABLE = setOf(ChatFailure.Network, ChatFailure.NotReady, ChatFailure.Other)
