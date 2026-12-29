@@ -32,13 +32,13 @@ import common  # noqa: E402
 MAIN, TEST = "backend/src/main/java/", "backend/src/test/java/"
 CONTROL_RUNS, CONFIRM_RUNS = 5, 2  # 결함을 잡은 테스트를 원래 코드와 결함 코드에서 다시 돌리는 횟수
 MAX_FLAKY = 5  # 간헐 실패로 빼는 테스트 수 상한. 넘으면 환경 문제로 본다
-SLOW_TAGS = ("rewardCrash", "mealConcurrency1m")
 MYSQL_TAG = "mysql"
 # 시간 초과는 느린 환경 때문일 수도 있어 잡은 것으로 세지 않는다
 KILLED, SURVIVED, INVALID, NO_TEST, TIMEOUT = "잡음", "놓침", "컴파일 불가", "테스트 없음", "시간 초과"
 UNSURE = "판단 불가"  # 테스트가 실패했다는 증거 없이 실행기가 끝났다. JVM이 뜨지 못해도 종료 코드는 1이다
 # 결함을 넣어도 동작 검증과 상관없는 줄. 여기에 넣으면 고칠 필요 없는 경고만 늘어난다
-ARID = re.compile(r"^\s*(?:log\.|logger\.|import |package |//|\*|/\*|@(?!Transactional|Lock)|meter\w*\.|\w*[mM]etrics?\.)")
+ARID = re.compile(r"^\s*(?:log\.|logger\.|import |package |//|\*|/\*|@(?!Transactional|Lock)|meter\w*\.|\w*[mM]etrics?\.|registry\.(?:counter|timer|summary)\()")
+CLEANUP = re.compile(r"^\s*\w+\.(?:shutdown|shutdownNow|destroy)\(\);")  # 서버를 끌 때의 자원 정리. 바뀐 줄 수에는 센다
 CONTROL = re.compile(r"^\s*(?:return|throw|if|else|for|while|switch|case|try|catch|do|break|continue|yield|super|this)\b")
 
 STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
@@ -83,7 +83,7 @@ def is_logic(line: str) -> bool:
 def mutate_line(line: str, previous: str) -> tuple[str, str] | None:
     """한 줄에 넣을 결함 하나. 앞의 규칙이 우선이다. 이 저장소에서 실제로 문제가 된 종류를 앞에 둔다."""
     body = strip_comment(line)
-    if not body.strip() or ARID.match(line):
+    if not body.strip() or ARID.match(line) or CLEANUP.match(line):
         return None
     if "Propagation.REQUIRES_NEW" in body:
         return "새 트랜잭션 합치기", body.replace("Propagation.REQUIRES_NEW", "Propagation.REQUIRED")
@@ -173,6 +173,38 @@ def pick(mutants: list[Mutant], limit: int) -> list[Mutant]:
     return sorted(chosen, key=lambda m: (m.path, m.line))
 
 
+def read_tests(worktree: Path, mysql: bool) -> dict[str, str]:
+    """돌릴 수 있는 테스트 클래스와 그 내용. 준비 코드를 물려받는 테스트가 많아 상위 클래스의 내용도 붙인다."""
+    tests, files = {}, {path: path.read_text(encoding="utf-8") for path in sorted((worktree / TEST).rglob("*.java"))}
+    by_name: dict[str, list[Path]] = {}
+    for path in files:
+        by_name.setdefault(path.stem, []).append(path)
+
+    def inherited(path: Path, seen: tuple = ()) -> str:
+        text = plain = files[path]
+        while (shorter := re.sub(r"<[^<>]*>", "", plain)) != plain:  # 제네릭의 extends는 상위 클래스가 아니다
+            plain = shorter
+        parent = re.search(rf"\bclass {path.stem}\b[^{{]*?\bextends (\w+)", plain)
+        found = [p for p in by_name.get(parent[1], []) if p not in (*seen, path)] if parent else []
+        if not found:
+            return text
+        near = next((p for p in found if p.parent == path.parent), found[0])
+        return text + "\n" + inherited(near, (*seen, path))
+
+    # mysql 밖의 태그는 따로 돌리는 오래 걸리는 실험이다. 새 태그가 생겨도 뺀다
+    for path, own in files.items():
+        text = inherited(path)
+        if re.search(rf"\babstract class {path.stem}\b", own):
+            continue
+        tags = [tag.strip().strip('"') for tag in re.findall(r"@Tag\(([^)]*)\)", text)]
+        if "@Test" not in text and "@ParameterizedTest" not in text or any(t != MYSQL_TAG for t in tags):
+            continue
+        if MYSQL_TAG in tags and not mysql:
+            continue
+        tests[path.relative_to(worktree / TEST).with_suffix("").as_posix().replace("/", ".")] = text
+    return tests
+
+
 class Backend:
     def __init__(self, worktree: Path, java_home: Path, mysql: bool, timeout: int):
         self.root, self.java, self.timeout = worktree, java_home / "bin", timeout
@@ -186,19 +218,29 @@ class Backend:
         if done.returncode != 0:
             raise common.VerifyError(f"backend 컴파일 실패:\n{done.stderr[-2000:]}")
         self.paths = json.loads((worktree / "backend/build/ai-verify-classpath.json").read_text())
-        self.tests = {}
-        for path in sorted((worktree / TEST).rglob("*.java")):
-            text = path.read_text(encoding="utf-8")
-            tags = re.findall(r'@Tag\("(\w+)"\)', text)
-            if "@Test" not in text and "@ParameterizedTest" not in text or any(t in SLOW_TAGS for t in tags):
-                continue
-            if MYSQL_TAG in tags and not mysql:
-                continue
-            self.tests[path.relative_to(worktree / TEST).with_suffix("").as_posix().replace("/", ".")] = text
+        self.tests = read_tests(worktree, mysql)
 
     def related(self, path: str) -> list[str]:
+        return self.naming([Path(path).stem])
+
+    def naming(self, names: list[str]) -> list[str]:
+        """이 클래스 이름 가운데 하나라도 적힌 테스트."""
+        pattern = re.compile(rf"\b(?:{'|'.join(names)})(?:Test|IT)?\b")
+        return [test for test, text in self.tests.items() if pattern.search(text)]
+
+    def neighbours(self, path: str) -> list[str]:
+        """이 클래스를 쓰는 클래스의 테스트와 같은 도메인의 테스트. MySQL 테스트도 넣는다.
+
+        공개되지 않은 클래스와 주소로만 부르는 컨트롤러는 자기 이름이 적힌 테스트가 없다.
+        """
         name = Path(path).stem
-        return [test for test, text in self.tests.items() if re.search(rf"\b{name}\b", text)]
+        users = [file.stem for file in sorted((self.root / MAIN).rglob("*.java"))
+                 if file.stem != name and re.search(rf"\b{name}\b", file.read_text(encoding="utf-8"))]
+        near = set(self.naming(users)) if users else set()
+        if match := re.search(r"/(domain/\w+)/", path):
+            domain = match[1].replace("/", ".")
+            near |= {test for test in self.tests if f".{domain}." in f".{test}"}
+        return sorted(near - set(self.related(path)))
 
     def fast(self) -> list[str]:
         """Docker 없이 도는 테스트."""
@@ -289,6 +331,8 @@ def judge(backend: Backend, mutant: Mutant, sources: dict[str, str], tests: list
             status, failed = backend.run(tests, out / "classes") if tests else (NO_TEST, "")
         if status == KILLED and failed not in tests:  # 재확인하지 못한 실패는 잡은 것으로 세지 않는다
             status = UNSURE
+        if mutant.status == SURVIVED and status != KILLED:  # 뒤 단계가 시간을 넘겨도 앞에서 놓친 사실은 그대로다
+            status = SURVIVED
         mutant.status, mutant.killed_by = status, failed
     progress(f"{Path(mutant.path).name}:{mutant.line} {mutant.operator} -> {mutant.status}")
 
@@ -334,6 +378,15 @@ def execute(project: Path, base: str, head: str, java_home: Path, limit: int, jo
                 mutant.tests = [t for t in related[mutant.path] if t in stable]
                 mutant.status = NO_TEST
             judge_all([m for m in chosen if m.tests], lambda m: m.tests)
+            missed = [m for m in chosen if m.status in (SURVIVED, NO_TEST)]
+            if missed:
+                progress(f"놓친 결함 {len(missed)}개를 부르는 쪽과 같은 도메인의 테스트로 다시 확인한다")
+                near = {path: backend.neighbours(path) for path in {m.path for m in missed}}
+                tried = stable | set(report["flaky"])
+                stable |= set(usable(sorted({t for tests in near.values() for t in tests} - tried)))
+                judge_all(missed, lambda m: [t for t in near[m.path] if t in stable])
+                for mutant in missed:
+                    mutant.tests += [t for t in near[mutant.path] if t in stable]
             again = [m for m in chosen if m.status in (SURVIVED, NO_TEST)]
             if full and again:  # 이름으로 고른 테스트가 놓친 결함을 다른 테스트가 잡을 수 있다
                 progress(f"놓친 결함 {len(again)}개를 나머지 테스트로 다시 확인한다")
@@ -386,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=900, help="결함 하나의 테스트 시간 상한(초)")
     parser.add_argument("--no-mysql", action="store_true", help="Docker가 없을 때 mysql 태그 테스트를 뺀다")
-    parser.add_argument("--related-only", action="store_true", help="놓친 결함을 전체 테스트로 다시 확인하지 않는다")
+    parser.add_argument("--related-only", action="store_true", help="관련 테스트와 같은 도메인의 테스트까지만 돌린다")
     parser.add_argument("--out", type=Path, help="JSON 결과 파일")
     args = parser.parse_args(argv)
     if not args.java_home:
