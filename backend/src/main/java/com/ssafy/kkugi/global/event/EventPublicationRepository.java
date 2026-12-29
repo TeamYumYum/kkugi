@@ -44,7 +44,7 @@ interface EventPublicationRepository extends JpaRepository<EventPublication, Lon
      * 토픽 앞으로 쓴 줄 가운데 차례가 된 것을 잠가 가져온다(ADR-0039). 다른 서버가 잠근 줄은 기다리지 않고 건너뛴다. 부르는 쪽이 같은 트랜잭션에서 {@link
      * #postpone}으로 차례를 미뤄야 한다.
      */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Lock(LockModeType.NONE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SKIP_LOCKED))
     @Query(
             "select p from EventPublication p"
