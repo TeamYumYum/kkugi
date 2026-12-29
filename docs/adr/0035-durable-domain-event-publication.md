@@ -83,6 +83,22 @@ blue/green 배포 중에는 서버 두 대가 약 90초 함께 돌므로, 다시
   - 아키텍처 규칙(`CleanArchitectureRulesTest`)은 `@Transactional`과 `ApplicationEventPublisher`를 도메인 `application/`에만 허용한다. 그래서 `global/event`는 `@Transactional` 대신 `TransactionTemplate`을 쓴다. `ApplicationEventPublisher` 대신 같은 일을 하는 `ApplicationContext.publishEvent`를 쓴다. `publish`를 부르는 쪽은 여전히 도메인 application 서비스다.
   - 릴레이는 cron `1/3 * * * * *`, 잠금 `eventPublicationRelay`(최소 1초, 최대 1분)로 돈다. 서버 시작이 끝나면 잠금 `eventPublicationRelay.startup`으로 한 번 바로 돈다.
   - 처리한 지 7일이 지난 줄은 매일 04:40(한국 시간)에 잠금 `eventPublicationCleanup`으로 1,000줄씩 지운다. 처리되지 않은 줄과 멈춘 줄은 지우지 않는다.
+  - 탈퇴한 회원의 줄은 예외다(2026-12-29). 이벤트 본문에 회원 번호와 식사·운동·결제 내용이 있어, 7일을 두면 탈퇴 후 최대 2일(REQ-NF-09)을 넘긴다. 그래서 매일 04:00(한국 시간)과 서버 시작 때 `WithdrawnMemberEventCleanupScheduler`가 최근 7일 안에 탈퇴한 회원의 처리된 줄과 멈춘 줄을 지운다. 전달할 줄은 남기고 다음 실행 때 지운다. 회원은 본문의 `memberId`로 고르므로, 새 내구 이벤트도 이 칸을 담아야 한다(`MemberEventPublicationsTest`가 확인한다). Kafka를 켜고 브로커가 2일 넘게 멈추면 아직 보내지 못한 줄은 그때까지 남는다.
+  - 이 작업을 배포하기 7일보다 전에 탈퇴한 회원의 멈춘 줄은 대상에서 빠진다. 배포한 뒤 사람이 아래 SQL을 한 번 실행해 확인하고 지운다.
+
+  ```sql
+  -- 지울 줄을 확인한다. 0이면 끝이다
+  SELECT COUNT(*)
+  FROM event_publication p
+  JOIN member m ON m.id = CAST(p.payload ->> '$.memberId' AS UNSIGNED)
+  WHERE m.status = 'DEACTIVATED' AND p.processed_at IS NULL AND p.next_attempt_at IS NULL;
+
+  DELETE p
+  FROM event_publication p
+  JOIN member m ON m.id = CAST(p.payload ->> '$.memberId' AS UNSIGNED)
+  WHERE m.status = 'DEACTIVATED' AND p.processed_at IS NULL AND p.next_attempt_at IS NULL;
+  ```
+
   - 릴레이와 정리 작업은 설정 `kkugi.event.publication.relay-enabled`와 `kkugi.event.publication.cleanup-enabled`(기본 켜짐)로 끌 수 있다. 테스트 설정은 둘 다 끈다.
 - **멈춘 줄을 되살리는 방법**:
   - 먼저 멈춘 원인(핸들러 오류, 지운 핸들러 등)을 고쳐 배포한다.
