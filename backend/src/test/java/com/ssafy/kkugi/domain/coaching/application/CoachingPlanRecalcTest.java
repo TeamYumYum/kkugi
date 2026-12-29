@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 import com.ssafy.kkugi.domain.coaching.model.AdjustmentBasis;
@@ -19,15 +20,21 @@ import com.ssafy.kkugi.domain.member.model.ActivityLevel;
 import com.ssafy.kkugi.domain.member.model.Gender;
 import com.ssafy.kkugi.domain.member.model.HealthGoal;
 import com.ssafy.kkugi.domain.member.model.SocialProvider;
+import com.ssafy.kkugi.global.error.BusinessException;
+import com.ssafy.kkugi.global.error.ErrorCode;
 import com.ssafy.kkugi.global.event.EventExecutorIdle;
 import com.ssafy.kkugi.global.event.GrowthStartPublications;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,17 +75,7 @@ class CoachingPlanRecalcTest {
 
     @BeforeEach
     void onboard() {
-        when(adjuster.adjust(any()))
-                .thenAnswer(
-                        call -> {
-                            PlanAdjuster.Request request = call.getArgument(0);
-                            return new AdjustOutcome.Held(
-                                    request.estimate(),
-                                    AdjustmentBasis.initial(
-                                            request.estimate().tdeeKcal(),
-                                            request.previousTargetKcal(),
-                                            false));
-                        });
+        when(adjuster.adjust(any())).thenAnswer(call -> held(call.getArgument(0)));
         String providerUserId = "coaching-recalc-" + UUID.randomUUID();
         memberId =
                 memberRegistrar
@@ -97,6 +94,13 @@ class CoachingPlanRecalcTest {
                         START_WEIGHT,
                         ActivityLevel.MODERATE));
         EventExecutorIdle.waitFor(eventExecutor);
+    }
+
+    private static AdjustOutcome held(PlanAdjuster.Request request) {
+        return new AdjustOutcome.Held(
+                request.estimate(),
+                AdjustmentBasis.initial(
+                        request.estimate().tdeeKcal(), request.previousTargetKcal(), false));
     }
 
     @AfterEach
@@ -193,28 +197,44 @@ class CoachingPlanRecalcTest {
         assertThat(goalTarget(today.get())).isEqualByComparingTo(todayTarget);
     }
 
+    // 계산하는 사이 계획이 바뀌면 늦은 쪽은 409다(S15P31E101-499).
+    // 두 요청이 같은 계획을 읽은 뒤에 쓰도록 계산에서 서로를 기다리게 한다. 그래서 실행 순서와 상관없이 늘 겹친다.
     @Test
-    void concurrentRecalculate() throws Exception {
+    void concurrentRecalculate() {
         changeGoalTo(HealthGoal.GAIN);
-        CountDownLatch start = new CountDownLatch(1);
-        Runnable recalculate =
-                () -> {
-                    try {
-                        start.await();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                    planService.choose(memberId, true);
-                };
-        CompletableFuture<Void> first = CompletableFuture.runAsync(recalculate);
-        CompletableFuture<Void> second = CompletableFuture.runAsync(recalculate);
+        CyclicBarrier bothRead = new CyclicBarrier(2);
+        doAnswer(
+                        call -> {
+                            bothRead.await(10, TimeUnit.SECONDS);
+                            return held(call.getArgument(0));
+                        })
+                .when(adjuster)
+                .adjust(any());
+        Runnable recalculate = () -> planService.choose(memberId, true);
+        Executor newThread = command -> new Thread(command).start();
 
-        start.countDown();
-        CompletableFuture.allOf(first, second).get();
+        CompletableFuture<Void> first = CompletableFuture.runAsync(recalculate, newThread);
+        CompletableFuture<Void> second = CompletableFuture.runAsync(recalculate, newThread);
+        List<Throwable> failures =
+                Stream.of(first, second)
+                        .map(future -> future.handle((done, failure) -> failure).join())
+                        .filter(Objects::nonNull)
+                        .toList();
 
-        // 잠금으로 차례대로 처리되어 둘 다 성공하고, 열린 버전은 하나다(D8). 뒤에 온 쪽은 앞쪽이 닫은 버전을 다시 읽어 아무것도 하지 않거나(H2),
-        // 앞쪽이 연 새 버전을 다시 닫고 하나 더 연다(MySQL 현재 읽기). 어느 쪽이든 닫힌 버전이 다시 열리지 않는다
-        assertThat(plans()).hasSizeBetween(2, 3);
+        // 먼저 쓴 쪽이 커밋한 뒤 잠그면 새 버전을 보고 409다. 잠금을 기다리다 깨어나면 H2는 닫힌 행만 다시 보고 열린 계획이 없다고 답한다.
+        assertThat(failures)
+                .hasSizeLessThanOrEqualTo(1)
+                .extracting(Throwable::getCause)
+                .allSatisfy(
+                        cause ->
+                                assertThat(cause)
+                                        .isInstanceOfSatisfying(
+                                                BusinessException.class,
+                                                e ->
+                                                        assertThat(e.getErrorCode())
+                                                                .isEqualTo(ErrorCode.CONFLICT)));
+        // 먼저 쓴 쪽이 연 버전만 열려 있고, 늦은 쪽은 닫힌 버전을 다시 열지 않는다
+        assertThat(plans()).hasSize(2);
         assertThat(plans()).filteredOn(plan -> plan.getEndedOn() == null).hasSize(1);
     }
 
