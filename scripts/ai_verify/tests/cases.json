@@ -314,6 +314,25 @@
     {
       "line": "        return a; // a && b",
       "expect": null
+    },
+    {
+      "line": "        background.shutdownNow();",
+      "expect": null
+    },
+    {
+      "line": "        connectionFactory.destroy();",
+      "expect": null
+    },
+    {
+      "line": "            extension.cancel(false);",
+      "expect": [
+        "호출 제거",
+        ";"
+      ]
+    },
+    {
+      "line": "        registry.counter(CONFIRM_METRIC, \"result\", result).increment();",
+      "expect": null
     }
   ]
 }

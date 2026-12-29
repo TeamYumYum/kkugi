@@ -113,10 +113,105 @@ def junit(path, **counts):
     ("`mysqlTest` 60건 통과", {"tests": 7}, [claims.UNKNOWN]),
     ("`test` 7건이 모두 통과", {"tests": 7, "failures": 5, "errors": 1}, [claims.FALSE]),
     ("`test` 7건 중 1건 실패", {"tests": 7, "failures": 1}, []),
+    # PR 13, 22: 알아보지 못해 확인 불가도 내지 않고 지나친 표기
+    ("`test` 7건과 `mysqlTest` 74건이 실패 없이 끝났습니다", {"tests": 7}, [claims.UNKNOWN]),
+    ("backend 2,449건이 모두 통과했습니다", {"tests": 7}, [claims.FALSE]),
+    ("웹 168건과 MySQL 80건, backend 7건이 모두 통과했습니다", {"tests": 7}, [claims.UNKNOWN] * 2),
+    ("backend 3건을 고쳤다. 모두 통과했다", {"tests": 7}, []),
+    ("backend 3건을 고쳐 모두 통과했다", {"tests": 7}, []),
+    # 리뷰 F1: "실패 없이"를 실패를 밝힌 것으로 읽었다
+    ("`test` 7건이 실패 없이 끝났습니다", {"tests": 7, "failures": 5}, [claims.FALSE]),
+    ("backend 7건이 실패 없이 모두 통과했습니다", {"tests": 7, "failures": 5}, [claims.FALSE]),
+    # 리뷰 F2, F7, F8: 전체 건수가 아닌 숫자와 놓치던 표기
+    ("backend 2건 추가했고 모두 통과했습니다", {"tests": 7}, []),
+    ("backend 5건 → 7건 모두 통과", {"tests": 7}, []),
+    ("새 backend 2건이 통과했습니다", {"tests": 7}, []),
+    ("backend 2건은 새로 만든 테스트이고 통과했습니다", {"tests": 7}, []),
+    ("`test` 9건(실패 0건)", {"tests": 7}, [claims.FALSE]),
+    ("backend: 9건 성공", {"tests": 7}, [claims.FALSE]),
+    ("openai 3건이 통과", {"tests": 7}, []),
 ])
 def test_test_count_uses_junit(tmp_path, text, counts, levels):
     found = claims.check_test_count(text, junit(tmp_path / "test", **counts) if counts else None)
     assert [f.level for f in found] == levels
+
+
+def test_neighbours_reach_tests_of_the_calling_class(tmp_path):
+    """PR 19: 공개되지 않은 `Writer`의 테스트는 그것을 부르는 `Service`의 이름만 적는다."""
+    main, test = tmp_path / mutants.MAIN, tmp_path / mutants.TEST
+    for root, name, text in (
+        (main, "Writer", "class Writer {}"), (main, "Service", "class Service { Writer writer; }"),
+        (main, "Far", "class Far { Service service; }"), (test, "ServiceIT", '@Tag("mysql") class ServiceIT { @Test Service s; }'),
+        (test, "WriterTest", "class WriterTest { @Test Writer w; Service s; }"), (test, "FarTest", "class FarTest { @Test Far f; }"),
+    ):
+        root.mkdir(parents=True, exist_ok=True)
+        (root / f"{name}.java").write_text(text)
+    backend = FakeBackend(True)
+    backend.root, backend.tests = tmp_path, mutants.read_tests(tmp_path, mysql=True)
+    assert backend.related(mutants.MAIN + "Writer.java") == ["WriterTest"]
+    assert backend.neighbours(mutants.MAIN + "Writer.java") == ["ServiceIT"]
+
+
+def test_related_reads_the_test_name_and_its_fixture(tmp_path):
+    """PR 19: `EraserTest`와 상위 클래스가 `Eraser`를 쥔 테스트를 빼먹어 잘못 경고했다."""
+    root = tmp_path / mutants.TEST
+    root.mkdir(parents=True)
+    for name, text in (("EraserTest", "class EraserTest { @Test }"), ("Fixtures", "class Fixtures { Eraser eraser; }"),
+                       ("LockTest", "class LockTest extends Fixtures { @Test }"), ("OtherTest", "class OtherTest { @Test }")):
+        (root / f"{name}.java").write_text(text)
+    backend = FakeBackend(True)
+    backend.tests = mutants.read_tests(tmp_path, mysql=True)
+    assert backend.related(mutants.MAIN + "Eraser.java") == ["EraserTest", "LockTest"]
+
+
+def test_neighbours_include_tests_of_the_same_domain(tmp_path):
+    """PR 22: 주소로만 부르는 `PaymentApiTest`를 빼먹어 웹훅 결함 네 개를 놓쳤다고 했다."""
+    for root, name, text in ((mutants.MAIN, "domain/payment/web/Hook", "class Hook {}"),
+                             (mutants.TEST, "domain/payment/ApiTest", "class ApiTest { @Test }"),
+                             (mutants.TEST, "domain/meal/MealTest", "class MealTest { @Test }")):
+        file = tmp_path / root / f"com/ssafy/kkugi/{name}.java"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+    backend = FakeBackend(True)
+    backend.root, backend.tests = tmp_path, mutants.read_tests(tmp_path, mysql=True)
+    found = backend.neighbours(mutants.MAIN + "com/ssafy/kkugi/domain/payment/web/Hook.java")
+    assert found == ["com.ssafy.kkugi.domain.payment.ApiTest"]
+
+
+def test_same_named_and_generic_tests_keep_their_own_text(tmp_path):
+    """리뷰 F3, F9: 이름이 같은 테스트가 서로의 내용을 덮고, 제네릭 상한을 상위 클래스로 읽었다."""
+    root = tmp_path / mutants.TEST
+    for name, text in (("a/SameTest", "class SameTest { @Test Alpha a; }"), ("b/SameTest", '@Tag("x") class SameTest { @Test Beta b; }'),
+                       ("a/Base", "class Base { Gamma g; }"), ("b/Base", "class Base { Delta d; }"),
+                       ("a/GenTest", "class GenTest<T extends List<X>> extends Base { @Test }")):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / f"{name}.java").write_text(text)
+    tests = mutants.read_tests(tmp_path, mysql=True)
+    assert list(tests) == ["a.GenTest", "a.SameTest"]
+    assert "Alpha" in tests["a.SameTest"] and "Gamma" in tests["a.GenTest"]
+
+
+def test_later_stage_does_not_hide_a_miss():
+    """리뷰 F6: 뒤 단계가 시간을 넘기면 앞에서 놓친 결함이 시간 초과로 바뀌었다."""
+    mutant = mutants.Mutant("A.java", 1, "x", "a();", ";", status=mutants.SURVIVED)
+    backend = FakeBackend(True)
+    backend.run = lambda tests, override=None: (mutants.TIMEOUT, "")
+    mutants.judge(backend, mutant, {"A.java": "a();"}, ["Real"])
+    assert mutant.status == mutants.SURVIVED
+
+
+def test_skipped_cleanup_still_counts_as_a_changed_line():
+    assert mutants.is_logic("        process.destroy();")
+
+
+def test_experiments_are_not_run(tmp_path):
+    """PR 22: 새로 생긴 `paymentExperiment` 태그를 몰라 서버를 24번 죽이는 실험을 결함마다 돌렸다."""
+    root = tmp_path / mutants.TEST
+    root.mkdir(parents=True)
+    for name, tag in (("Plain", ""), ("Db", '@Tag("mysql") '), ("Crash", '@Tag("any-new-experiment") '), ("Const", "@Tag(Tags.EXPERIMENT) ")):
+        (root / f"{name}Test.java").write_text(f"{tag}class {name}Test {{ @Test }}")
+    assert list(mutants.read_tests(tmp_path, mysql=True)) == ["DbTest", "PlainTest"]
+    assert list(mutants.read_tests(tmp_path, mysql=False)) == ["PlainTest"]
 
 
 def test_pick_spreads_over_files():

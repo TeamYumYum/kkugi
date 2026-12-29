@@ -37,8 +37,16 @@ FILE_PATH = re.compile(
 )
 IGNORED_PATHS = ("plans/",)  # 커밋하지 않는 파일
 TEST_COUNT = re.compile(
-    r"(`test`|`mysqlTest`|전체 테스트|테스트)(?:에서|는|가)?\s*(?:[\d,]+건\s*(?:->|→)\s*)?([\d,]+)건(?!\S*\s*(?:더|추가|늘|새로|고|바꾸|지우|실패))"
+    r"(`test`|`mysqlTest`|전체 테스트|테스트)(?:에서|는|가)?\s*(?:[\d,]+건\s*(?:->|→)\s*)?([\d,]+)건(?!\S*\s*(?:더|추가|늘|새로|고|바꾸|지우|실패(?!\s*(?:없|0건))))"
 )
+# `웹 168건과 backend 2,449건이 모두 통과`처럼 테스트라는 말 없이 적은 건수. 건수들 바로 뒤에 통과가 올 때만 본다
+AREA = r"(?<![A-Za-z])(?:backend|MySQL|웹|web|android|앱|ai)"
+AREA_COUNT = re.compile(
+    rf"(?<!새 )({AREA}):?\s*(?:[\d,]+건\s*(?:->|→)\s*)?([\d,]+)건"
+    rf"(?=(?:이|과|와|은)?[\s,]*(?:{AREA}:?\s*[\d,]+건(?:이|과|와|은)?[\s,]*)*(?:실패 ?없이\s*)?(?:모두|전부)?\s*(?:통과|성공))",
+    re.IGNORECASE,
+)
+AREA_TASK = {"backend": "`test`", "mysql": "`mysqlTest`"}
 REVIEW_COUNT = re.compile(
     r"리뷰 발견:\s*(\d+)\s*\(채택 (\d+) · 기각 (\d+) · 후속 (\d+) · 판단 필요 (\d+)\)"
 )
@@ -185,17 +193,23 @@ def junit_totals(directory: Path) -> tuple[int, int] | None:
 def check_test_count(body: str, junit: Path | None) -> list[Finding]:
     out = []
     totals = junit_totals(junit) if junit else None
-    for match in TEST_COUNT.finditer(body):
-        name, claimed = match[1], int(match[2].replace(",", ""))
+    counts = [(match[1], match[2]) for match in TEST_COUNT.finditer(body)]
+    spoken = [(match[1], match[2]) for match in AREA_COUNT.finditer(body)]
+    counts += [(AREA_TASK.get(name.lower(), name), number) for name, number in spoken]
+    areas = {name for name, _ in spoken if name.lower() not in AREA_TASK}
+    for name, number in counts:
+        claimed = int(number.replace(",", ""))
         # mysqlTest 결과는 Gradle이 test 옆 디렉터리에 둔다
         actual = junit_totals(junit.parent / "mysqlTest") if name == "`mysqlTest`" and junit else totals
+        if name in areas:  # backend의 JUnit 결과와 비교하면 안 된다
+            actual = None
         if actual is None:
             out.append(Finding("test-count", UNKNOWN, f"{name} {claimed}건 주장을 대조할 JUnit 결과가 없다"))
         elif claimed != actual[0] and name == "테스트":  # 어느 실행의 건수인지 적지 않아 틀렸다고 단정하지 못한다
             out.append(Finding("test-count", UNKNOWN, f"테스트 {claimed}건이 어느 실행의 건수인지 알 수 없다. 실제는 {actual[0]}건이다"))
         elif claimed != actual[0]:
             out.append(Finding("test-count", FALSE, f"{name}가 본문 {claimed}건, 실제 {actual[0]}건으로 다르다"))
-        elif actual[1] and "실패" not in body:
+        elif actual[1] and not re.search(r"실패(?!\s*(?:없|0건))", body):
             out.append(Finding("test-failed", FALSE, f"{name} 가운데 {actual[1]}건이 실패했는데 본문에 없다"))
     return list(dict.fromkeys(out))
 
