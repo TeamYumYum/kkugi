@@ -8,17 +8,20 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -101,6 +104,16 @@ class RedisPhotoRecognitionClaimsIT {
             assertThat(redis.opsForValue().get(key)).isNotNull().isEqualTo(owner);
         }
         assertThat(redis.hasKey(key)).isFalse();
+    }
+
+    @Test
+    void 닫은_실행권은_더_연장하지_않는다() throws Exception {
+        claims.acquire(clientUuid).close();
+        long closed = scriptCalls();
+
+        Thread.sleep(LEASE.multipliedBy(2).toMillis());
+
+        assertThat(scriptCalls()).isEqualTo(closed);
     }
 
     @Test
@@ -233,6 +246,18 @@ class RedisPhotoRecognitionClaimsIT {
                 server.destroy();
             }
         }
+    }
+
+    /** Redis가 지금까지 실행한 스크립트 수. 연장과 해제가 스크립트를 쓴다. */
+    private long scriptCalls() {
+        Properties stats =
+                redis.execute(
+                        (RedisCallback<Properties>)
+                                connection -> connection.serverCommands().info("commandstats"));
+        return Stream.of("cmdstat_eval", "cmdstat_evalsha")
+                .map(command -> stats.getProperty(command, "calls=0,"))
+                .mapToLong(stat -> Long.parseLong(stat.split("[=,]")[1]))
+                .sum();
     }
 
     private static void assertAcquiresWithin(RedisPhotoRecognitionClaims server, Duration limit)
