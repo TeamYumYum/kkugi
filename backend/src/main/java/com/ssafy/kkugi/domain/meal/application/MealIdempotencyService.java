@@ -11,13 +11,18 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 식사 수정·삭제의 멱등 키. {@link #beginChange}·{@link #beginDelete}와 {@link #abort}는 쓰기 트랜잭션과 따로 커밋한다. 성공
@@ -40,12 +45,14 @@ public class MealIdempotencyService {
     private final MealIdempotencySnapshot snapshot;
     private final MealPhotoLookup photoLookup;
     private final Duration startedLease;
+    private final TransactionTemplate newTransaction;
 
     MealIdempotencyService(
             MealIdempotencyKeyRepository repository,
             MealClock clock,
             MealIdempotencySnapshot snapshot,
             MealPhotoLookup photoLookup,
+            PlatformTransactionManager transactionManager,
             @Value("${kkugi.meal.idempotency.started-lease:" + DEFAULT_STARTED_LEASE + "}")
                     Duration startedLease) {
         if (startedLease.isNegative() || startedLease.isZero()) {
@@ -56,6 +63,8 @@ public class MealIdempotencyService {
         this.snapshot = snapshot;
         this.photoLookup = photoLookup;
         this.startedLease = startedLease;
+        this.newTransaction = new TransactionTemplate(transactionManager);
+        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public static String fingerprint(String... parts) {
@@ -88,8 +97,12 @@ public class MealIdempotencyService {
      * @throws MealIdempotencyException.KeyReused 같은 키로 다른 본문을 보냈다
      * @throws MealIdempotencyException.InProgress 같은 키의 앞 요청이 아직 처리 중이다
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public MealIdempotencyBegin<ChangedMeal> beginChange(
+            long memberId, MealIdempotencyRequest request) {
+        return inNewTransaction(memberId, () -> tryBeginChange(memberId, request));
+    }
+
+    private MealIdempotencyBegin<ChangedMeal> tryBeginChange(
             long memberId, MealIdempotencyRequest request) {
         Started started = begin(memberId, request);
         if (started.succeeded() != null) {
@@ -104,14 +117,31 @@ public class MealIdempotencyService {
     }
 
     /** {@link #beginChange}와 같다. 이미 성공한 같은 삭제면 {@code replay}가 {@link Boolean#TRUE}다. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public MealIdempotencyBegin<Boolean> beginDelete(
+            long memberId, MealIdempotencyRequest request) {
+        return inNewTransaction(memberId, () -> tryBeginDelete(memberId, request));
+    }
+
+    private MealIdempotencyBegin<Boolean> tryBeginDelete(
             long memberId, MealIdempotencyRequest request) {
         Started started = begin(memberId, request);
         if (started.succeeded() != null) {
             return MealIdempotencyBegin.replayOf(Boolean.TRUE);
         }
         return MealIdempotencyBegin.started(started.lease());
+    }
+
+    /**
+     * 시작 단계를 새 트랜잭션에서 처리한다. 같은 키의 첫 요청이 동시에 오면 늦은 쪽은 유니크 제약이나 데드락으로 실패한다. 실패한 세션으로는 다시 조회할 수 없으므로,
+     * 트랜잭션을 새로 열어 한 번만 재시도한다. 재시도는 앞 요청이 커밋한 줄을 읽어 답한다. 두 번째도 실패하면 그대로 던진다.
+     */
+    private <T> T inNewTransaction(long memberId, Supplier<T> begin) {
+        try {
+            return newTransaction.execute(status -> begin.get());
+        } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
+            log.info("동시 요청과 충돌해 식사 멱등 키를 다시 시작한다. memberId={}", memberId, e);
+            return newTransaction.execute(status -> begin.get());
+        }
     }
 
     /** 이미 성공한 줄이거나, 이번 요청이 차지한 시작 줄의 요청이다. 키가 없으면 둘 다 없다. */
@@ -126,21 +156,13 @@ public class MealIdempotencyService {
         MealIdempotencyKey existing =
                 repository.findByMemberIdAndIdempotencyKey(memberId, request.key()).orElse(null);
         if (existing != null && existing.isExpired(now)) {
-            repository.delete(existing);
+            repository.deleteExpired(existing.getId(), now);
             existing = null;
         }
         if (existing == null) {
-            try {
-                repository.save(
-                        MealIdempotencyKey.start(
-                                memberId, request.key(), request.fingerprint(), now));
-                return new Started(null, request.withLease(now));
-            } catch (DataIntegrityViolationException e) {
-                existing =
-                        repository
-                                .findByMemberIdAndIdempotencyKey(memberId, request.key())
-                                .orElseThrow(() -> e);
-            }
+            repository.save(
+                    MealIdempotencyKey.start(memberId, request.key(), request.fingerprint(), now));
+            return new Started(null, request.withLease(now));
         }
         if (!existing.fingerprintMatches(request.fingerprint())) {
             throw new MealIdempotencyException.KeyReused();

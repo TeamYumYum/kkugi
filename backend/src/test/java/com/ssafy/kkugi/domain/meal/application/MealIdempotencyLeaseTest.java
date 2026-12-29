@@ -78,6 +78,26 @@ class MealIdempotencyLeaseTest {
     }
 
     @Test
+    void 만료를_확인한_뒤_다른_요청이_넘겨받은_줄은_지우지_않는다() {
+        String key = "expired-" + UUID.randomUUID();
+        LocalDateTime startedAt = insertStarted(key, "0".repeat(64), 0);
+        long id = keyRepository.findByMemberIdAndIdempotencyKey(MEMBER, key).orElseThrow().getId();
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        LocalDateTime expiresAt = startedAt.plus(MealIdempotencyKey.TTL);
+
+        int beforeExpiry =
+                transaction.execute(
+                        tx -> keyRepository.deleteExpired(id, expiresAt.minusSeconds(1)));
+        assertThat(beforeExpiry).isZero();
+        assertThat(status(key)).isEqualTo("STARTED");
+
+        int afterExpiry =
+                transaction.execute(
+                        tx -> keyRepository.deleteExpired(id, expiresAt.plusSeconds(1)));
+        assertThat(afterExpiry).isEqualTo(1);
+    }
+
+    @Test
     void 아직_처리_중인_줄은_넘겨받지_않는다() {
         long mealId = saveToday("떡볶이");
         String key = "running-" + UUID.randomUUID();

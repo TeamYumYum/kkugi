@@ -55,7 +55,13 @@ public interface MealIdempotencyKeyRepository extends Repository<MealIdempotency
             @Param("started") MealIdempotencyKey.Status started,
             @Param("leaseStartedAt") LocalDateTime leaseStartedAt);
 
-    void delete(MealIdempotencyKey key);
+    /**
+     * 만료된 줄을 바로 지운다. 엔티티를 지우면 DELETE가 새 줄의 INSERT보다 늦게 나가 자기 줄과 유니크 제약이 충돌한다. 읽은 뒤에 다른 요청이 넘겨받아 만료
+     * 시각을 늘린 줄은 지우지 않는다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from MealIdempotencyKey k where k.id = :id and k.expiresAt <= :now")
+    int deleteExpired(@Param("id") long id, @Param("now") LocalDateTime now);
 
     @Query("select k.id from MealIdempotencyKey k where k.expiresAt <= :now order by k.id")
     List<Long> findExpiredIds(@Param("now") LocalDateTime now, Pageable pageable);
