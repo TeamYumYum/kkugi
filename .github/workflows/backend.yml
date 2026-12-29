@@ -28,9 +28,14 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - id: detect
-        # PR의 HEAD는 main과 합친 커밋이라 첫 부모와 비교하면 이 PR의 변경만 나온다. main의 squash 커밋도 같다.
+        # PR의 HEAD는 main과 합친 커밋이라 첫 부모와 비교하면 이 PR의 변경만 나온다.
+        # main 푸시에는 커밋이 여러 개일 수 있어 항상 돌린다. quotepath를 끄지 않으면 한글 경로가 따옴표로 감싸여 빠진다.
         run: |
-          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git -c core.quotepath=off diff --name-only --no-renames HEAD^1 HEAD)
           if grep -qE '^(backend/|contracts/|\.github/workflows/backend\.yml$)' <<< "$files"; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
           else
@@ -113,7 +118,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # main의 병합 조건은 이 작업 하나다. 건너뛴 작업은 GitHub가 성공으로 보므로 결과를 직접 확인한다.
+  # main의 필수 검사로 지정할 작업이다. 건너뛴 작업은 GitHub가 성공으로 보므로 결과를 직접 확인한다.
   backend-gate:
     needs: [changes, build, concurrency-tests]
     if: always()
