@@ -179,6 +179,7 @@ flowchart LR
 | **관측 스택** | backend 지표·로그·추적을 Alloy로 모아 Prometheus·Loki·Tempo에 저장하고 Grafana 대시보드로 본다. Grafana는 SSH 터널로 연다 | [infra/README.md 관측 스택](infra/README.md) · [ADR-0020](docs/adr/0020-observability-and-traffic-server.md) |
 | **인공 트래픽** | 실제 사용 패턴을 흉내 낸 가상 사용자로 운영 관측 데이터를 만드는 계획이다. 운영 기준은 초안이고, 발생기는 아직 구현하지 않았다 | [인공 트래픽 운영 기준](docs/operations/synthetic-traffic.md) |
 | **Jira 자동화** | 업무 항목의 중복을 확인하고 계획 파일로 일괄 생성한다 | [scripts/jira/](scripts/jira/README.md) · [Jira 컨벤션](convention/jira-convention.md) |
+| **GitHub Actions** | PR마다 backend 기본 빌드, 계약 검사, MySQL·Kafka·Redis 테스트를 돌린다 | [backend.yml](.github/workflows/backend.yml) · [infra/README.md CI 절](infra/README.md) |
 | **GitLab CI** | 바뀐 영역의 검증만 MR마다 돌리고, Android 전체 검사는 매일 밤 돌린다. 병합 뒤 배포까지 이어진다 | [.gitlab-ci.yml](.gitlab-ci.yml) · [infra/README.md CI 절](infra/README.md) |
 
 기술 블로그의 주요 글은 다음과 같다.

@@ -82,7 +82,7 @@ spotless {
 }
 
 tasks.named('test') {
-    // MySQL 통합 테스트는 Docker가 필요해 기본 빌드와 CI에서 뺀다. ./gradlew mysqlTest로 돌린다(S15P31E101-498)
+    // MySQL 통합 테스트는 Docker가 필요해 기본 빌드에서 뺀다. ./gradlew mysqlTest로 돌린다. GitHub PR에서는 .github/workflows/backend.yml이 돌린다
     useJUnitPlatform {
         excludeTags 'mysql'
         excludeTags 'rewardCrash'
