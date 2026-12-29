@@ -75,4 +75,25 @@ interface EventPublicationRepository extends JpaRepository<EventPublication, Lon
                     + " where p.processedAt < :before"
                     + " order by p.processedAt, p.id")
     List<Long> findProcessedIdsBefore(@Param("before") LocalDateTime before, Pageable page);
+
+    /** 더 전달하지 않는 줄(처리된 줄과 멈춘 줄)을 ID 순으로 읽는다. 탈퇴 회원의 줄을 고르는 {@link MemberEventPublications}가 쓴다. */
+    @Query(
+            "select p.id as id, p.payload as payload from EventPublication p"
+                    + " where p.id > :after"
+                    + " and (p.processedAt is not null or p.nextAttemptAt is null)"
+                    + " order by p.id")
+    List<FinishedPayload> findFinishedAfter(@Param("after") long after, Pageable page);
+
+    interface FinishedPayload {
+        Long getId();
+
+        String getPayload();
+    }
+
+    /** 읽은 뒤에 사람이 되살린 줄은 지우지 않도록 조건을 다시 확인한다. */
+    @Modifying
+    @Query(
+            "delete from EventPublication p where p.id in :ids"
+                    + " and (p.processedAt is not null or p.nextAttemptAt is null)")
+    int deleteFinished(@Param("ids") Collection<Long> ids);
 }

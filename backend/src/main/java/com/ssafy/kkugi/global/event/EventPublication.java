@@ -23,7 +23,8 @@ import org.hibernate.type.SqlTypes;
  * 한쪽만 실패해도 실패한 쪽에만 다시 전달한다.
  *
  * <p>발행한 쪽의 저장과 같은 트랜잭션에 쓰여 함께 커밋되거나 함께 롤백된다. {@code processedAt}이 비어 있고 {@code nextAttemptAt}이
- * 지났으면 릴레이가 다시 전달한다. {@code nextAttemptAt}이 비어 있으면 더 전달하지 않는 멈춘 줄이며, 사람이 볼 때까지 남는다.
+ * 지났으면 릴레이가 다시 전달한다. {@code nextAttemptAt}이 비어 있으면 더 전달하지 않는 멈춘 줄이며, 사람이 볼 때까지 남는다. 탈퇴한 회원의 줄만
+ * {@link MemberEventPublications}가 지운다.
  *
  * <p>{@code attempts}는 전달을 시작한 횟수다. 기록을 쓰는 순간 커밋 직후 전달을 맡기므로 1로 시작하고, 그 전달이 진행되는 5초 동안은 릴레이가 집지 않도록
  * {@code nextAttemptAt}을 미뤄 둔다(D8). 릴레이는 전달하기 전에 줄을 차지하면서 {@code attempts}를 1 늘리고 {@code
@@ -134,7 +135,7 @@ public class EventPublication {
         return attempts >= MAX_ATTEMPTS;
     }
 
-    /** 더 전달하지 않는다. 처리되지 않은 채 남아 사람이 볼 때까지 지우지 않는다(D11). */
+    /** 더 전달하지 않는다. 처리되지 않은 채 남아 사람이 볼 때까지 지우지 않는다(D11). 탈퇴한 회원의 줄은 예외다. */
     void stop() {
         this.nextAttemptAt = null;
     }
