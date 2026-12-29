@@ -5,6 +5,8 @@ import com.ssafy.kkugi.global.event.EventPublicationDelivery.Pending;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.IllegalTransactionStateException;
@@ -30,6 +32,7 @@ public class DurableEventPublisher {
     private final EventPublicationRepository repository;
     private final EventPublicationDelivery delivery;
     private final EventPublicationTime time;
+    private final ObjectProvider<KafkaOutboxPublisher> outbox;
     private final ApplicationContext context;
 
     DurableEventPublisher(
@@ -37,7 +40,9 @@ public class DurableEventPublisher {
             EventPublicationRepository repository,
             EventPublicationDelivery delivery,
             EventPublicationTime time,
+            ObjectProvider<KafkaOutboxPublisher> outbox,
             ApplicationContext context) {
+        this.outbox = outbox;
         this.registry = registry;
         this.repository = repository;
         this.delivery = delivery;
@@ -63,10 +68,29 @@ public class DurableEventPublisher {
                             + event.getClass().getName());
         }
         List<Handler> handlers = registry.handlersFor(event.getClass());
-        if (!handlers.isEmpty()) {
+        KafkaOutboxPublisher topics = outbox.getIfAvailable();
+        Optional<EventRoute> route =
+                topics == null ? Optional.empty() : registry.routeFor(event.getClass());
+        if (route.isPresent()) {
+            recordForTopic(event, route.get(), topics);
+        } else if (!handlers.isEmpty()) {
             record(event, handlers);
         }
         context.publishEvent(event);
+    }
+
+    /** 토픽 앞으로 한 줄만 쓴다. 커밋한 뒤에는 보내는 스레드를 깨우기만 하고 브로커를 기다리지 않는다(ADR-0039). */
+    private void recordForTopic(Object event, EventRoute route, KafkaOutboxPublisher topics) {
+        repository.save(
+                EventPublication.forTopic(
+                        event.getClass().getName(), route.id(), delivery.write(event), time.now()));
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        topics.signal();
+                    }
+                });
     }
 
     private void record(Object event, List<Handler> handlers) {

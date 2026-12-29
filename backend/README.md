@@ -88,6 +88,8 @@ cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'  # 사�
 | `REDIS_HOST` | 선택 | 아니오 | `localhost` | Redis 호스트 |
 | `REDIS_PORT` | 선택 | 아니오 | `6379` | Redis 포트 |
 | `REDIS_PASSWORD` | 선택 | 예 | (없음) | Redis 비밀번호 |
+| `KAFKA_EVENT_ENABLED` | 선택 | 아니오 | `false` | 온보딩 완료 이벤트를 Kafka로 전달할지(ADR-0039) |
+| `KAFKA_BOOTSTRAP_SERVERS` | 선택 | 아니오 | `localhost:9092` | Kafka 주소 |
 | `SERVER_PORT` | 선택 | 아니오 | `8080` | HTTP 포트 |
 | `APP_ENV` | 선택 | 아니오 | `local` | 지표 태그·로그 필드 `env` |
 | `APP_VERSION` | 선택 | 아니오 | `dev` | 지표 태그·로그 필드 `version` |

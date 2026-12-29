@@ -52,6 +52,8 @@ dependencies {
     // 정해진 시각 작업 잠금(S15P31E101-509). 블루그린 전환 중 두 인스턴스가 같은 작업을 한 번만 돌린다. 잠금은 업무 DB의 shedlock 테이블에 둔다
     implementation 'net.javacrumbs.shedlock:shedlock-spring:7.10.1'
     implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.10.1'
+    // 내구 이벤트를 토픽으로 전달한다(S15P31E101-820, ADR-0039). 끈 서버가 브로커를 찾지 않도록 Boot 자동 설정 없이 라이브러리만 쓴다
+    implementation 'org.springframework.kafka:spring-kafka'
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     runtimeOnly 'com.mysql:mysql-connector-j'
@@ -68,6 +70,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-mysql'
+    testImplementation 'org.testcontainers:testcontainers-kafka'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

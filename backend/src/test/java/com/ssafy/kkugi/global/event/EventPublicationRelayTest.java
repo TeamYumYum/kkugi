@@ -47,6 +47,7 @@ class EventPublicationRelayTest {
     @Autowired private DurableEventPublisher publisher;
     @Autowired private EventPublicationRepository repository;
     @Autowired private EventPublicationDelivery delivery;
+    @Autowired private DurableEventHandlerRegistry registry;
     @Autowired private RecordingHandlers handlers;
     @Autowired private MovableClock clock;
     @Autowired private ThreadPoolTaskExecutor eventExecutor;
@@ -341,5 +342,53 @@ class EventPublicationRelayTest {
                         .tag("handler", handlerId)
                         .counter();
         return counter == null ? 0 : counter.count();
+    }
+
+    // ADR-0039. Kafka를 켠 서버의 릴레이는 토픽 앞으로 쓴 줄을 건드리지 않는다
+    @Test
+    void 제외한_핸들러를_뺀_차례가_된_줄만_가져온다() {
+        EventPublication dueNow = unsentRow(FIRST, "due");
+        unsentRow(SECOND, "excluded");
+        clock.set(dueNow.getNextAttemptAt().atZone(SEOUL).toInstant());
+
+        assertThat(repository.findDueExcept(now(), List.of(SECOND), PageRequest.of(0, 10)))
+                .extracting(EventPublication::getId)
+                .containsExactly(dueNow.getId());
+        assertThat(
+                        repository.findDueExcept(
+                                now().minusNanos(1_000), List.of(SECOND), PageRequest.of(0, 10)))
+                .isEmpty();
+    }
+
+    // ADR-0039. JSON인 본문을 감싸면 다시 전달할 때 이벤트로 읽지 못한다
+    @Test
+    void 소비에_실패해_남긴_이벤트를_릴레이가_다시_전달한다() {
+        TestDurableEvent event = TestDurableEvent.of("parked");
+        delivery.park(registry.find(FIRST).orElseThrow(), delivery.write(event));
+        clock.advance(Duration.ofSeconds(5));
+
+        relayAndWait();
+
+        assertThat(handlers.received(FIRST)).containsExactly(event);
+    }
+
+    @Test
+    void JSON이_아닌_본문은_JSON_문자열로_감싸_남긴다() {
+        delivery.park(registry.find(FIRST).orElseThrow(), "깨진 본문");
+
+        assertThat(repository.findAll())
+                .singleElement()
+                .extracting(EventPublication::getPayload)
+                .isEqualTo("\"깨진 본문\"");
+    }
+
+    @Test
+    void 처리한_줄과_차례가_남은_줄은_멈춘_줄이_아니다() {
+        EventPublication row = unsentRow(FIRST, "stopped");
+        assertThat(row.isStopped()).isFalse();
+
+        row.markProcessed(now());
+
+        assertThat(row.isStopped()).isFalse();
     }
 }

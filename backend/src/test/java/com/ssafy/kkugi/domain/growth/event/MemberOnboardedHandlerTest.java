@@ -267,8 +267,7 @@ class MemberOnboardedHandlerTest {
                 .contains("handler=" + GrowthStartPublications.HANDLER);
     }
 
-    // 816 T4, D4. 목록 빈은 global.event 밖에서 보이지 않으므로 클래스 이름으로 찾아 실제 등록 결과를 읽는다.
-    // 이 이벤트의 등록된 핸들러가 하나뿐이므로 Coaching 온보딩 핸들러 둘은 등록되지 않았다
+    // 816 T4, D4. 목록 빈은 global.event 밖에서 보이지 않으므로 클래스 이름으로 찾아 실제 등록 결과를 읽는다
     @Test
     void 내구_핸들러로_등록된다() throws Exception {
         Object registry =
@@ -280,7 +279,7 @@ class MemberOnboardedHandlerTest {
 
         assertThat(registered)
                 .extracting("id", "eventType")
-                .containsExactly(tuple("growth.start-on-member-onboarded", MemberOnboarded.class));
+                .contains(tuple("growth.start-on-member-onboarded", MemberOnboarded.class));
         Method on = MemberOnboardedHandler.class.getMethod("on", MemberOnboarded.class);
         assertThat(AnnotatedElementUtils.hasAnnotation(on, Async.class)).isFalse();
         assertThat(AnnotatedElementUtils.hasAnnotation(on, TransactionalEventListener.class))

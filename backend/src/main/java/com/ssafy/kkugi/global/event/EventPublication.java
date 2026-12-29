@@ -111,6 +111,14 @@ public class EventPublication {
         return new EventPublication(eventType, handlerId, payload, now);
     }
 
+    /** 토픽 앞으로 쓰는 기록. {@link KafkaOutboxPublisher}가 커밋 직후 바로 집을 수 있게 차례를 미루지 않는다(ADR-0039). */
+    static EventPublication forTopic(
+            String eventType, String routeId, String payload, LocalDateTime now) {
+        EventPublication publication = new EventPublication(eventType, routeId, payload, now);
+        publication.nextAttemptAt = now;
+        return publication;
+    }
+
     static Duration delayAfterAttempt(int attempt) {
         return RETRY_DELAYS.get(Math.min(attempt, RETRY_DELAYS.size()) - 1);
     }
@@ -129,6 +137,10 @@ public class EventPublication {
     /** 더 전달하지 않는다. 처리되지 않은 채 남아 사람이 볼 때까지 지우지 않는다(D11). */
     void stop() {
         this.nextAttemptAt = null;
+    }
+
+    boolean isStopped() {
+        return processedAt == null && nextAttemptAt == null;
     }
 
     void markProcessed(LocalDateTime now) {

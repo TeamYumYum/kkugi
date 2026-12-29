@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -43,6 +44,7 @@ class EventPublicationRelay {
     private final EventPublicationDelivery delivery;
     private final EventPublicationTime time;
     private final TransactionOperations transactions;
+    private final ObjectProvider<KafkaOutboxPublisher> outbox;
     private final AtomicInteger availableSlots = new AtomicInteger(BATCH_SIZE);
 
     EventPublicationRelay(
@@ -50,7 +52,9 @@ class EventPublicationRelay {
             DurableEventHandlerRegistry registry,
             EventPublicationDelivery delivery,
             EventPublicationTime time,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            ObjectProvider<KafkaOutboxPublisher> outbox) {
+        this.outbox = outbox;
         this.repository = repository;
         this.registry = registry;
         this.delivery = delivery;
@@ -85,9 +89,17 @@ class EventPublicationRelay {
         }
     }
 
+    /** Kafka를 켠 서버에서는 토픽 앞으로 쓴 줄을 {@link KafkaOutboxPublisher}가 보낸다. 끈 서버에서는 릴레이가 처리한다. */
+    private List<EventPublication> due(LocalDateTime now, int limit) {
+        PageRequest page = PageRequest.of(0, limit);
+        return outbox.getIfAvailable() == null || registry.routeIds().isEmpty()
+                ? repository.findDue(now, page)
+                : repository.findDueExcept(now, registry.routeIds(), page);
+    }
+
     private List<Pending> claim(LocalDateTime now, int limit) {
         List<Pending> claimed = new ArrayList<>();
-        for (EventPublication publication : repository.findDue(now, PageRequest.of(0, limit))) {
+        for (EventPublication publication : due(now, limit)) {
             if (publication.hasNoAttemptLeft()) {
                 // 다섯 번째 시도를 차지한 뒤 결과를 남기기 전에 서버가 꺼졌거나, 다섯 번째에도 핸들러를 찾지 못한 줄이다
                 publication.stop();

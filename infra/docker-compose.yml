@@ -41,6 +41,39 @@ services:
       timeout: 5s
       retries: 10
 
+  # 내구 이벤트 전달용 브로커(ADR-0039). 평소 `up`에는 뜨지 않는다. KAFKA_EVENT_ENABLED=true로 쓸 때만 `--profile kafka`로 띄운다.
+  # 브로커 한 대라 복제본이 없다. 디스크를 잃으면 토픽의 이벤트를 잃으므로 발행 기록(event_publication)으로 되살린다(이벤트 전달 Runbook).
+  kafka:
+    image: apache/kafka:4.1.1
+    profiles: ["kafka"]
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,HOST://:19092,CONTROLLER://:9093
+      # 컨테이너는 kafka:9092로, 호스트에서 bootRun으로 띄운 backend는 localhost:${KAFKA_HOST_PORT:-19092}로 붙는다
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:${KAFKA_HOST_PORT:-19092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      # 토픽은 backend가 파티션 수를 정해 만든다
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    ports:
+      - "127.0.0.1:${KAFKA_HOST_PORT:-19092}:19092"
+    # 힙 512MB에 힙 밖의 메모리를 더한 값이다
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
   # 실험 추적 + 모델 레지스트리(ADR-11). 백엔드 스토어는 SQLite, 아티팩트는 볼륨.
   # --serve-artifacts로 아티팩트도 MLflow 서버를 거쳐 오가므로 ai·ml이 볼륨을 공유하지 않아도 된다.
   mlflow:
@@ -85,6 +118,9 @@ services:
       REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # 내구 이벤트의 Kafka 전달(ADR-0039). 켜려면 `--profile kafka`로 브로커를 함께 띄운다
+      KAFKA_EVENT_ENABLED: ${KAFKA_EVENT_ENABLED:-false}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       SERVER_PORT: "8080"
       # 인증(docs/design/auth.md 7장). 서명 키는 필수 Secret이라 기본값을 두지 않는다
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
@@ -188,5 +224,6 @@ services:
 volumes:
   mysql-data:
   redis-data:
+  kafka-data:
   mlflow-data:
   ai-model-cache:
