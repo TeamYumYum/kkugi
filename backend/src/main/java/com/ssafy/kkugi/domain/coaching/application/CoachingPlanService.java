@@ -44,14 +44,18 @@ public class CoachingPlanService {
 
     private CoachingPlan create(long memberId, MemberProfileSnapshot profile) {
         try {
-            return writer.createIfAbsent(memberId, inputs.of(memberId, profile), today.get());
+            return writer.createIfAbsent(
+                    memberId, profile, inputs.of(memberId, profile), today.now().toLocalDateTime());
         } catch (DataIntegrityViolationException e) {
             // 같은 회원의 계획을 동시에 만들면 열린 버전 유일 제약에 한쪽이 걸린다. 먼저 커밋된 계획을 쓴다
             return repository.findByMemberIdAndEndedOnIsNull(memberId).orElseThrow(() -> e);
         }
     }
 
-    /** 프로필이 바뀐 회원의 열린 계획에 재계산 대기를 켠다. 계획이 없으면 처음 조회할 때 새 프로필로 만들어지므로 그대로 둔다. */
+    /**
+     * 프로필이 바뀐 회원의 열린 계획에 재계산 대기를 켠다. 계획이 없으면 처음 조회할 때 새 프로필로 만들어지므로 그대로 둔다. 그때 옛 프로필로 계획을 만들던 중이면
+     * 만드는 쪽이 저장 뒤 프로필을 다시 읽어 대기를 켠다({@link CoachingPlanWriter#createIfAbsent}).
+     */
     public void requestRecalc(long memberId) {
         writer.requestRecalc(memberId, today.now().toLocalDateTime());
     }

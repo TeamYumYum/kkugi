@@ -79,7 +79,7 @@ class CoachingPlanServiceTest {
                                         new BigDecimal("60.0"),
                                         "LOSE",
                                         "MODERATE")));
-        given(writer.createIfAbsent(anyLong(), any(), any()))
+        given(writer.createIfAbsent(anyLong(), any(), any(), any()))
                 .willThrow(new DataIntegrityViolationException("uk_program_open_member_id"));
 
         Optional<CoachingPlan> result = service.ensurePlan(1L);
@@ -131,7 +131,7 @@ class CoachingPlanServiceTest {
 
     private PlanInput capturedInput() {
         ArgumentCaptor<PlanInput> input = ArgumentCaptor.forClass(PlanInput.class);
-        verify(writer).createIfAbsent(anyLong(), input.capture(), any());
+        verify(writer).createIfAbsent(anyLong(), any(), input.capture(), any());
         return input.getValue();
     }
 }
