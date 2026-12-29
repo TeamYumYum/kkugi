@@ -45,7 +45,7 @@ def judge(cases: list[dict]) -> tuple[str, str]:
     alone = [c for c in cases if is_kind(c["name"], ALONE)]
     overlap = [c for c in cases if is_kind(c["name"], OVERLAP)]
     if len(alone) + len(overlap) != len(cases):
-        return UNKNOWN, f"이름이 `{ALONE}`나 `{OVERLAP}`로 시작하지 않는 테스트가 있다. 반복 테스트에는 name = \"{displayName} {currentRepetition}\"을 준다"
+        return UNKNOWN, f"이름이 `{ALONE}`나 `{OVERLAP}`로 시작하지 않는 테스트가 있다. 반복 테스트에는 name = \"{{displayName}} {{currentRepetition}}\"을 준다"
     if not alone or not overlap:
         return UNKNOWN, "대조 테스트와 겹침 테스트가 모두 있어야 한다"
     if any(c["skipped"] for c in cases):
