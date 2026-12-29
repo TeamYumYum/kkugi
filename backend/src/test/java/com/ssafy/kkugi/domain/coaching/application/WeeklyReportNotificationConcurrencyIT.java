@@ -1,19 +1,23 @@
 package com.ssafy.kkugi.domain.coaching.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 
 import com.ssafy.kkugi.domain.coaching.model.WeeklyReportRepository;
+import java.sql.DriverManager;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +62,8 @@ class WeeklyReportNotificationConcurrencyIT {
     private final AtomicInteger sent = new AtomicInteger();
     private final CountDownLatch firstSending = new CountDownLatch(1);
     private final CountDownLatch release = new CountDownLatch(1);
+    // 공용 풀은 CPU가 2개면 작업자가 하나뿐이라 뒤따르는 쪽이 시작하지 못한다
+    private final ExecutorService threads = Executors.newFixedThreadPool(2);
 
     @BeforeEach
     void setUp() {
@@ -66,6 +72,8 @@ class WeeklyReportNotificationConcurrencyIT {
 
     @AfterEach
     void cleanUp() {
+        release.countDown();
+        threads.shutdownNow();
         reports.deleteAll();
     }
 
@@ -92,14 +100,15 @@ class WeeklyReportNotificationConcurrencyIT {
     private void assertSentOnce(Runnable first, Runnable second) throws Exception {
         countSends(true);
 
-        CompletableFuture<Void> leading = CompletableFuture.runAsync(first);
-        assertThat(firstSending.await(10, TimeUnit.SECONDS)).isTrue();
-        CompletableFuture<Void> following = CompletableFuture.runAsync(second);
+        CompletableFuture<Void> leading = CompletableFuture.runAsync(first, threads);
+        if (!firstSending.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("앞선 쪽이 발송까지 가지 못해 겹침을 만들지 못했다");
+        }
+        CompletableFuture<Void> following = CompletableFuture.runAsync(second, threads);
         try {
-            // 잠금이 있으면 뒤따르는 쪽은 여기서 끝나지 못한다. 없으면 이 사이에 끝까지 간다
-            following.get(1, TimeUnit.SECONDS);
-        } catch (TimeoutException waiting) {
-            // 앞선 쪽의 커밋을 기다리는 정상 상태다
+            // 잠금이 있으면 뒤따르는 쪽은 DB에서 기다린다. 없으면 끝까지 간다. 둘 다 아니면 겹치지 않은 것이라 시간 초과로 실패한다
+            await().atMost(Duration.ofSeconds(8))
+                    .until(() -> following.isDone() || someoneWaitsForLock());
         } finally {
             release.countDown();
         }
@@ -107,6 +116,20 @@ class WeeklyReportNotificationConcurrencyIT {
         following.get(10, TimeUnit.SECONDS);
 
         assertThat(sent).hasValue(1);
+    }
+
+    private static boolean someoneWaitsForLock() throws Exception {
+        try (var root =
+                        DriverManager.getConnection(
+                                MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
+                var rows =
+                        root.createStatement()
+                                .executeQuery(
+                                        "select count(*) from information_schema.innodb_trx"
+                                                + " where trx_state = 'LOCK WAIT'")) {
+            rows.next();
+            return rows.getInt(1) > 0;
+        }
     }
 
     /** 첫 발송을 붙잡아 앞선 트랜잭션이 커밋하지 못하게 한다. */

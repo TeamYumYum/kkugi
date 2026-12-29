@@ -61,14 +61,38 @@ def test_잠금은_사본에서만_지운다(tmp_path):
     copy = verify.without_lock(tmp_path, "R.java:2")
     assert "LockModeType.NONE" in (copy / "repo/R.java").read_text(encoding="utf-8")
     assert "PESSIMISTIC_WRITE" in source.read_text(encoding="utf-8")
-    with pytest.raises(SystemExit):
-        verify.without_lock(tmp_path, "R.java:1")
+    for wrong in ("R.java:1", "R.java:9", "R.java:0", "../R.java:2", "R.java"):
+        with pytest.raises(SystemExit):
+            verify.without_lock(tmp_path, wrong)
+
+
+def test_절대_경로를_줘도_원본은_바뀌지_않는다(tmp_path):
+    source = tmp_path / "R.java"
+    source.write_text("@Lock(LockModeType.PESSIMISTIC_WRITE)\n", encoding="utf-8")
+    copy = verify.without_lock(tmp_path, f"{source}:1")
+    assert "PESSIMISTIC_WRITE" in source.read_text(encoding="utf-8")
+    assert "NONE" in (copy / "repo/R.java").read_text(encoding="utf-8")
+
+
+def test_조건부_갱신과_마이그레이션을_본다():
+    diff = """--- a/P.java
++++ b/P.java
+@@ -22 +21,0 @@
+-                    + " and p.balance > 0")
+--- a/V1.sql
++++ b/V1.sql
+@@ -3,2 +2,0 @@
+--- unique 주석
+-    CONSTRAINT uk_a UNIQUE (a),
+"""
+    assert [(t["kind"], t["path"], t["line"]) for t in targets.scan(diff)] == [
+        ("조건부 갱신", "P.java", 22), ("유일 제약", "V1.sql", 4)]
 
 
 def test_지운_장치를_맨_앞에_둔다():
     diff = """--- a/A.java
 +++ b/A.java
-@@ -10,2 +10,3 @@
+@@ -10,2 +10,3 @@ class A {
 -    @Lock(LockModeType.PESSIMISTIC_WRITE)
 -    int plain;
 +    // repository.save(x) 주석은 뺀다

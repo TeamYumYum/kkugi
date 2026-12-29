@@ -89,14 +89,19 @@ def run(root: Path, test: str) -> tuple[str, str]:
 
 def without_lock(root: Path, where: str) -> Path:
     """잠금 한 곳을 지운 사본을 만든다. 작업 중인 파일은 바꾸지 않는다."""
-    path, _, number = where.rpartition(":")
+    name, _, number = where.rpartition(":")
+    root = root.resolve()
+    source = (root / name).resolve()
+    if not number.isdigit() or not source.is_file() or not source.is_relative_to(root):
+        raise SystemExit(f"{where}은 저장소 안의 `파일:줄`이 아니다")
+    path = source.relative_to(root)
     copy = Path(tempfile.mkdtemp(prefix="race-check-"))
     shutil.copytree(root, copy / "repo", ignore=shutil.ignore_patterns(".git", "node_modules", "build", "android", "ml"))
     target = copy / "repo" / path
     lines = target.read_text(encoding="utf-8").splitlines(keepends=True)
     index = int(number) - 1
-    changed = LOCK.sub("LockModeType.NONE", lines[index])
-    if changed == lines[index]:
+    changed = LOCK.sub("LockModeType.NONE", lines[index]) if 0 <= index < len(lines) else None
+    if changed is None or changed == lines[index]:
         shutil.rmtree(copy)
         raise SystemExit(f"{where}에 PESSIMISTIC 잠금이 없다")
     lines[index] = changed
