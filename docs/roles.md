@@ -33,7 +33,7 @@
 | 사람 | 컨텍스트 관리자 | 공통 경로·트랙 |
 |---|---|---|
 | 설문혁 | Member, Admin | |
-| 김균호 | Meal | 백엔드 공통 |
+| 김균호 | Meal, Payment | 백엔드 공통 |
 | 정상훈 | Workout | Android 공통 |
 | 신재은 | Coaching | 인프라 |
 | 홍백남준 | Growth | |

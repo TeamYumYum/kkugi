@@ -32,8 +32,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 설문 기반 AI 루틴 추천(REQ-WORKOUT-01, D54, S15P31E101-573). 회원마다 한 주(한국 시간 월요일 시작)에 5번까지 받는다. 추천을 저장했을
- * 때만 센다. AI 실패·시간 초과·결과 확인 실패는 세지 않는다.
+ * 설문 기반 AI 루틴 추천(REQ-WORKOUT-01, D54, S15P31E101-573). 회원마다 한 주(한국 시간 월요일 시작)에 5번까지 무료로 받고, 더 받으려면
+ * 이용권을 쓴다(ADR-0038). 추천을 저장했을 때만 센다. AI 실패·시간 초과·결과 확인 실패는 세지 않는다.
  *
  * <p>추천 받기는 작업 경로를 거친다(S15P31E101-807 플랜 결정 13). {@link #recommend}는 작업을 등록하고, 워커가 끝낼 때까지 짧은 읽기
  * 트랜잭션으로 작업 상태를 확인하며 기다린다. 확인 사이에는 DB 연결을 쥐지 않는다. 진행 중 제한은 새 경로와 같은 작업 행을 쓴다. 계산과 저장은 {@link
@@ -52,6 +52,7 @@ public class AiRoutineRecommendationService {
     private final AiRoutineRecommendationEngine engine;
     private final AiRoutineRecommendationJobService jobService;
     private final RoutineRecommendationService ruleRecommendations;
+    private final AiRoutinePassService passes;
     private final AiRoutineRecommendationJobMetrics metrics;
     private final Duration syncWait;
     private final Duration syncPollInterval;
@@ -62,12 +63,14 @@ public class AiRoutineRecommendationService {
             AiRoutineRecommendationEngine engine,
             AiRoutineRecommendationJobService jobService,
             RoutineRecommendationService ruleRecommendations,
+            AiRoutinePassService passes,
             AiRoutineRecommendationJobMetrics metrics) {
         this(
                 recommendations,
                 engine,
                 jobService,
                 ruleRecommendations,
+                passes,
                 metrics,
                 SYNC_WAIT,
                 SYNC_POLL_INTERVAL);
@@ -78,6 +81,7 @@ public class AiRoutineRecommendationService {
             AiRoutineRecommendationEngine engine,
             AiRoutineRecommendationJobService jobService,
             RoutineRecommendationService ruleRecommendations,
+            AiRoutinePassService passes,
             AiRoutineRecommendationJobMetrics metrics,
             Duration syncWait,
             Duration syncPollInterval) {
@@ -85,6 +89,7 @@ public class AiRoutineRecommendationService {
         this.engine = engine;
         this.jobService = jobService;
         this.ruleRecommendations = ruleRecommendations;
+        this.passes = passes;
         this.metrics = metrics;
         this.syncWait = syncWait;
         this.syncPollInterval = syncPollInterval;
@@ -96,9 +101,11 @@ public class AiRoutineRecommendationService {
         LocalDate week = engine.weekStart();
         List<AiRoutineRecommendation> used =
                 recommendations.findAllByMemberIdAndWeekStartDateOrderByOrdinalAsc(memberId, week);
+        int passCount = passes.balance(memberId);
         return new Usage(
                 used.size(),
-                AiRoutineRecommendationEngine.remaining(used.size()),
+                AiRoutineRecommendationEngine.remaining(used.size()) + passCount,
+                passCount,
                 week.plusWeeks(1).atStartOfDay(WorkoutRecordData.SEOUL).toOffsetDateTime(),
                 used.stream()
                         .map(r -> new UsageItem(r.getId(), offset(r.getCreatedAt())))
@@ -223,6 +230,7 @@ public class AiRoutineRecommendationService {
     public record Usage(
             int usedCount,
             int remainingCount,
+            int passCount,
             OffsetDateTime resetsAt,
             List<UsageItem> recommendations) {}
 

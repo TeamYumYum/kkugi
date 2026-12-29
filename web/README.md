@@ -1,7 +1,7 @@
 # web
 
-꾸기(Kkugi) 웹은 랜딩 페이지와 관리자 화면을 제공한다. React 19 + Vite + react-router를 사용한다(ADR-0010).
-회원용 웹 대시보드는 폐기했다(2026-11-02, S15P31E101-444). 현행 범위는 [MVP2 기능 목록](../docs/requirements/mvp/MVP2/README.md)을 따른다.
+꾸기(Kkugi) 웹은 랜딩 페이지, 관리자 화면, 이용권 결제 화면을 제공한다. React 19 + Vite + react-router를 사용한다(ADR-0010).
+회원용 웹 대시보드는 폐기했다(2026-11-02, S15P31E101-444). 회원 화면은 이용권 결제만 있다(ADR-0038). 현행 범위는 [MVP2 기능 목록](../docs/requirements/mvp/MVP2/README.md)을 따른다.
 관리자 웹은 별도 트랙으로 개발한다. 담당자는 [역할 분배](../docs/roles.md)를 따른다.
 
 ## 실행
@@ -38,7 +38,7 @@ src/
 └── main.tsx
 ```
 
-- 현재 코드의 라우트: `/` 랜딩, `/dashboard` 기존 대시보드 셸, `/login` 로그인, `/admin` 검수 목록과 `/admin/correction-pairs/:id` 검수 상세(역할 가드 `routes/RequireRole` + AdminLayout)
+- 현재 코드의 라우트: `/` 랜딩, `/dashboard` 기존 대시보드 셸, `/login` 로그인, `/admin` 검수 목록과 `/admin/correction-pairs/:id` 검수 상세(역할 가드 `routes/RequireRole` + AdminLayout), `/passes` 이용권 구매와 `/passes/result` 결제 결과(회원 가드, ADR-0038)
 - `dashboard/` 등 회원용 화면의 기존 코드는 남아 있다. 이 폴더 구조와 `/dashboard` 라우트는 현행 제품 범위를 뜻하지 않는다.
 - 관리자 화면 상한은 ADR-0010의 3개를 유지한다. 같은 ADR의 회원 대시보드 6개 상한은 대시보드 폐기로 적용하지 않는다.
 - 로그인은 개발용 이메일 로그인이다. 서버에 `AUTH_DEV_LOGIN_ENABLED`가 켜져 있어야 한다. 토큰과 역할은 `api/session.ts`가 `sessionStorage`에 둔다. `api/client.ts`가 Bearer 헤더와 401 재발급을 맡는다([인증 설계](../docs/design/auth.md) 2·3·5.3절)

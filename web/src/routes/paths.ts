@@ -3,7 +3,7 @@
  * router.tsx에 붙인다. 관리자 화면은 `/admin/*` 아래에 둔다(ADR-10).
  * `/`는 로그인 앞 공개 랜딩이고, 대시보드는 `/dashboard` 아래에 둔다. 로그인 화면은 `/login`이다.
  * `/account-deletion`은 로그인 없이 여는 계정 삭제 안내다(REQ-MEMBER-10). `/privacy`는 로그인 없이 여는
- * 개인정보처리방침이다(S15P31E101-278).
+ * 개인정보처리방침이다(S15P31E101-278). `/passes`는 회원이 이용권을 사는 화면이다(ADR-0038).
  */
 export const ROUTE_PATTERN = {
   landing: '/',
@@ -11,6 +11,8 @@ export const ROUTE_PATTERN = {
   login: '/login',
   accountDeletion: '/account-deletion',
   privacy: '/privacy',
+  passes: '/passes',
+  paymentResult: '/passes/result',
   adminHome: '/admin',
   correctionPair: '/admin/correction-pairs/:photoRecognitionId',
   modelVersions: '/admin/models',
@@ -26,6 +28,10 @@ export const path = {
   accountDeletion: () => ROUTE_PATTERN.accountDeletion,
   /** 개인정보처리방침. 로그인 없이 연다(S15P31E101-278) */
   privacy: () => ROUTE_PATTERN.privacy,
+  /** AI 루틴 추천 이용권 구매. 회원 로그인이 필요하다 */
+  passes: () => ROUTE_PATTERN.passes,
+  /** 결제창이 돌아오는 화면 */
+  paymentResult: () => ROUTE_PATTERN.paymentResult,
   /** 관리자 첫 화면. 검수 목록이다(S15P31E101-205) */
   adminHome: () => ROUTE_PATTERN.adminHome,
   correctionPair: (photoRecognitionId: number) => `/admin/correction-pairs/${photoRecognitionId}`,

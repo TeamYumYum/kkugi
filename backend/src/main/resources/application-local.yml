@@ -13,3 +13,6 @@ kkugi:
     photo:
       # S3 대신 임시 디렉터리에 사진을 두고 /api/local-photos/로 인증 없이 내려준다(S15P31E101-387)
       type: LOCAL
+  payment:
+    # 키 없이 결제 흐름을 본다. 모든 결제를 승인하고 돈은 움직이지 않는다(ADR-0038). 토스 테스트 상점을 쓰려면 PAYMENT_MODE=TOSS와 키를 준다
+    mode: ${PAYMENT_MODE:FAKE}

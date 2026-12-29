@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.workout.application;
 
 import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommendationEngine.AiUnavailableException;
 import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommendationEngine.Computed;
+import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommendationEngine.Stored;
 import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommender.Survey;
 import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationJob;
 import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationJobLeaseRepository;
@@ -37,13 +38,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 @Component
 public class AiRoutineRecommendationJobRunner {
-    /** 유일 키 충돌 뒤 다시 저장하는 횟수. 한 주의 순번이 5개라 그 이상 충돌할 수 없다. */
+    /** 유일 키 충돌 뒤 다시 저장하는 횟수. 한 주의 순번을 회원의 진행 중 작업 하나만 다투므로 이보다 많이 충돌하지 않는다. */
     private static final int MAX_STORE_RETRIES = 5;
 
     private final AiRoutineRecommendationJobRepository jobs;
     private final AiRoutineRecommendationJobLeaseRepository leases;
     private final AiRoutineRecommendationEngine engine;
     private final AiRoutineRecommendationJobMetrics metrics;
+    private final AiRoutinePassService passes;
     private final TransactionTemplate writeTx;
     private final TransactionTemplate readTx;
 
@@ -52,11 +54,13 @@ public class AiRoutineRecommendationJobRunner {
             AiRoutineRecommendationJobLeaseRepository leases,
             AiRoutineRecommendationEngine engine,
             AiRoutineRecommendationJobMetrics metrics,
+            AiRoutinePassService passes,
             PlatformTransactionManager transactionManager) {
         this.jobs = jobs;
         this.leases = leases;
         this.engine = engine;
         this.metrics = metrics;
+        this.passes = passes;
         this.writeTx = new TransactionTemplate(transactionManager);
         this.readTx = new TransactionTemplate(transactionManager);
         this.readTx.setReadOnly(true);
@@ -134,16 +138,22 @@ public class AiRoutineRecommendationJobRunner {
             try {
                 writeTx.executeWithoutResult(
                         status -> {
-                            long recommendationId =
+                            boolean passHeld = passes.isUsedBy(claimed.id());
+                            Stored stored =
                                     engine.store(
                                             memberId,
                                             computed.routines(),
-                                            computed.medicalNotice());
+                                            computed.medicalNotice(),
+                                            passHeld);
+                            if (passHeld && stored.free()) {
+                                // 등록한 뒤 주가 바뀌어 무료 횟수로 저장했다. 쓴 이용권을 돌려준다(ADR-0038)
+                                passes.restore(claimed.id());
+                            }
                             int changed =
                                     leases.succeed(
                                             claimed.id(),
                                             claimed.leaseToken(),
-                                            recommendationId,
+                                            stored.recommendationId(),
                                             computed.comment(),
                                             engine.now());
                             if (changed == 0) {
@@ -178,12 +188,19 @@ public class AiRoutineRecommendationJobRunner {
     private Outcome fail(ClaimedJob claimed, ErrorCode code) {
         Integer changed =
                 writeTx.execute(
-                        status ->
-                                leases.fail(
-                                        claimed.id(),
-                                        claimed.leaseToken(),
-                                        code.name(),
-                                        engine.now()));
+                        status -> {
+                            int failed =
+                                    leases.fail(
+                                            claimed.id(),
+                                            claimed.leaseToken(),
+                                            code.name(),
+                                            engine.now());
+                            if (failed == 1) {
+                                // 작업이 끝나는 것과 이용권이 돌아오는 것은 함께 커밋된다(ADR-0038)
+                                passes.restore(claimed.id());
+                            }
+                            return failed;
+                        });
         if (changed == null || changed == 0) {
             metrics.leaseLost();
             return Outcome.LEASE_LOST;

@@ -18,7 +18,12 @@ import org.springframework.web.servlet.handler.MappedInterceptor;
 public class OnboardingGateConfig {
 
     static final String[] EXCLUDED_PATHS = {
-        "/api/v1/auth/**", "/api/v1/members/me/onboarding", "/api/v1/members/me", "/api/v1/admin/**"
+        "/api/v1/auth/**",
+        "/api/v1/members/me/onboarding",
+        "/api/v1/members/me",
+        "/api/v1/admin/**",
+        // 결제사가 부른다. 회원이 없는 요청이다(ADR-0038)
+        "/api/v1/payments/webhooks/**"
     };
 
     @Bean
