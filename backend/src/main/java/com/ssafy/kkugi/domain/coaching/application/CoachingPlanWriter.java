@@ -8,6 +8,8 @@ import com.ssafy.kkugi.domain.coaching.model.DailyGoalRepository;
 import com.ssafy.kkugi.domain.coaching.model.PlanInput;
 import com.ssafy.kkugi.domain.coaching.model.PlanSource;
 import com.ssafy.kkugi.domain.coaching.model.TargetCalculator;
+import com.ssafy.kkugi.domain.member.application.MemberProfileQueryService;
+import com.ssafy.kkugi.domain.member.application.MemberProfileSnapshot;
 import com.ssafy.kkugi.global.error.BusinessException;
 import com.ssafy.kkugi.global.error.ErrorCode;
 import java.math.BigDecimal;
@@ -16,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,17 +35,35 @@ public class CoachingPlanWriter {
     private final CoachingPlanRepository repository;
     private final DailyGoalRepository dailyGoalRepository;
     private final PlanLocks locks;
+    private final MemberProfileQueryService memberProfiles;
 
-    /** 열린 계획이 있으면 그대로 두고, 없으면 기본 공식으로 만든다(온보딩 중복 수신 무시, 모델 문서 1.1). */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public CoachingPlan createIfAbsent(long memberId, PlanInput input, LocalDate today) {
-        return repository
-                .findByMemberIdAndEndedOnIsNull(memberId)
-                .orElseGet(
-                        () ->
-                                repository.saveAndFlush(
-                                        CoachingPlan.byFormula(
-                                                memberId, input, CALCULATOR, today)));
+    /**
+     * 열린 계획이 있으면 그대로 두고, 없으면 기본 공식으로 만든다(온보딩 중복 수신 무시, 모델 문서 1.1).
+     *
+     * <p>프로필을 읽고 저장하는 사이에 회원이 프로필을 고치면, 고친 쪽은 아직 열린 계획이 없어 재계산 대기를 켜지 못한다. 그래서 저장한 뒤 프로필을 다시 읽어
+     * 바뀌었으면 여기서 대기를 켠다. 고친 쪽이 저장 뒤에 오면 {@link #requestRecalc}의 잠금 읽기가 이 커밋을 기다렸다가 켠다. 순서를 바꿔 저장 전에
+     * 확인하면 다시 틈이 생긴다.
+     *
+     * <p>READ_COMMITTED인 이유: MySQL 기본값(REPEATABLE_READ)이면 다시 읽어도 트랜잭션을 시작할 때의 옛 프로필이 보인다.
+     *
+     * @param profile {@code input}을 만든 프로필
+     * @param now 한국 시간 기준 지금
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+    public CoachingPlan createIfAbsent(
+            long memberId, MemberProfileSnapshot profile, PlanInput input, LocalDateTime now) {
+        Optional<CoachingPlan> open = repository.findByMemberIdAndEndedOnIsNull(memberId);
+        if (open.isPresent()) {
+            return open.get();
+        }
+        CoachingPlan created =
+                repository.saveAndFlush(
+                        CoachingPlan.byFormula(memberId, input, CALCULATOR, now.toLocalDate()));
+        memberProfiles
+                .findProfile(memberId)
+                .filter(latest -> !latest.equals(profile))
+                .ifPresent(changed -> created.requestRecalc(now));
+        return created;
     }
 
     /** 열린 계획에 재계산 대기를 켠다. 열린 계획이 없으면 아무것도 하지 않는다(플랜 S15P31E101-313 D2). */
