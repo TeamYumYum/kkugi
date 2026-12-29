@@ -44,6 +44,9 @@ public class SecurityConfig {
     /** 토큰을 얻는 경로. POST만 연다(docs/design/auth.md 4장). */
     static final String[] PUBLIC_AUTH_PATHS = {"/api/v1/auth/login/**", "/api/v1/auth/refresh"};
 
+    /** 결제사가 부르는 웹훅. 로그인 대신 요청 서명으로 출처를 확인한다(ADR-0038). */
+    static final String PAYMENT_WEBHOOK_PATH = "/api/v1/payments/webhooks/toss";
+
     /**
      * ADMIN만 부르는 경로. 메서드 보안은 요청 본문과 쿼리를 읽은 뒤에 돌아서, USER가 형식이 틀린 요청을 보내면 403 대신 400을 받는다. 그래서 보안
      * 필터에서 먼저 역할을 확인한다(S15P31E101-204).
@@ -83,6 +86,8 @@ public class SecurityConfig {
                                         .requestMatchers(PUBLIC_PATHS)
                                         .permitAll()
                                         .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS)
+                                        .permitAll()
+                                        .requestMatchers(HttpMethod.POST, PAYMENT_WEBHOOK_PATH)
                                         .permitAll()
                                         .requestMatchers(ADMIN_PATHS)
                                         .hasRole(MemberRole.ADMIN.name())

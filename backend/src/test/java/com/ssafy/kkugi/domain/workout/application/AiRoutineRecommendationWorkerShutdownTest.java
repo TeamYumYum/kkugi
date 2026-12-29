@@ -48,6 +48,7 @@ class AiRoutineRecommendationWorkerShutdownTest {
     private final AiRoutineRecommendationJobRunner runner =
             mock(AiRoutineRecommendationJobRunner.class);
     private final AiRoutineRecommendationEngine engine = mock(AiRoutineRecommendationEngine.class);
+    private final AiRoutinePassService passes = mock(AiRoutinePassService.class);
     private final AiRoutineRecommendationJobMetrics metrics =
             mock(AiRoutineRecommendationJobMetrics.class);
     private final PlatformTransactionManager transactionManager =
@@ -244,6 +245,7 @@ class AiRoutineRecommendationWorkerShutdownTest {
                 .withBean(AiRoutineRecommendationJobRunner.class, () -> runner)
                 .withBean(AiRoutineRecommendationEngine.class, () -> engine)
                 .withBean(AiRoutineRecommendationJobMetrics.class, () -> metrics)
+                .withBean(AiRoutinePassService.class, () -> passes)
                 .withBean(PlatformTransactionManager.class, () -> transactionManager);
     }
 
@@ -276,6 +278,7 @@ class AiRoutineRecommendationWorkerShutdownTest {
                 runner,
                 engine,
                 metrics,
+                passes,
                 new AiRoutineRecommendationWorkerProperties(
                         true, 4, Duration.ofSeconds(90), Duration.ofSeconds(60), shutdownGrace),
                 lifecycle,

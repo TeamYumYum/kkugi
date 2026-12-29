@@ -48,7 +48,7 @@ public class AiRoutineRecommendationController {
             operationId = "getAiRoutineRecommendationUsage",
             summary = "AI 루틴 추천 사용 현황",
             description =
-                    "이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).")
+                    "이번 주(한국 시간 월-일)에 받은 횟수, 남은 횟수(무료와 이용권의 합), 이용권 잔액, 다음 초기화 시각, 이번 주 추천 목록을 준다. 남은 횟수가 0이면 버튼을 막는다. 추천 받기 응답을 못 받았으면 목록의 마지막 추천을 다시 보기로 연다. 오류: UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403).")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "사용 현황",
@@ -67,7 +67,7 @@ public class AiRoutineRecommendationController {
             summary = "AI 루틴 추천 받기",
             deprecated = true,
             description =
-                    "새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 추천을 받았을 때만 주 5회에 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 5회 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).")
+                    "새 앱은 작업 경로(createAiRoutineRecommendationJob, getAiRoutineRecommendationJob)를 쓴다. 이 경로는 작업을 등록하고 최대 55초 기다린다. 설문과 회원 프로필(성별, 체중, 활동량)로 AI 추천을 만든다. 서버는 작업이 끝나기를 최대 55초 기다리고, 넘으면 503으로 답한다. 이 503은 작업을 취소하지 않는다. 작업이 나중에 끝나면 추천이 저장되고 주 5회에 센다. 결과는 사용 현황의 마지막 추천에서 찾는다. 앱은 이 요청만 읽기 제한을 70초로 둔다. 무료 횟수(주 5회)를 먼저 쓰고, 다 쓰면 이용권을 하나 쓴다. 추천을 받았을 때만 센다. 종목 이름만 주고 세트·횟수·휴식은 주지 않는다. 멱등이 아니므로 자동 재시도하지 않는다. 응답을 못 받았으면 사용 현황의 마지막 추천을 다시 본다. 오류: INVALID_INPUT(400) 범위·길이·중복 선택·집중과 제외 겹침·CUSTOM과 직접 입력의 짝·집중할 부위의 후보 없음·빼고 나면 후보 없음, UNAUTHORIZED(401), MEMBER_NOT_ONBOARDED(403) 프로필 없음, WORKOUT_AI_RECOMMENDATION_IN_PROGRESS(409) 같은 회원의 추천이 진행 중(자동 재시도하지 않고 사용 현황으로 결과를 찾는다), WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED(429) 이번 주 무료 5회와 이용권을 모두 사용, WORKOUT_AI_RECOMMENDATION_UNAVAILABLE(503) AI 실패·결과 확인 실패·시도 소진·후보 400개 초과(횟수를 세지 않는다) 또는 55초 대기 초과(작업은 이어서 진행되어, 끝나면 횟수에 센다).")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "400",
             description = "INVALID_INPUT: 설문 규칙 위반",
@@ -84,7 +84,7 @@ public class AiRoutineRecommendationController {
                             schema = @Schema(ref = "#/components/schemas/ApiResponseVoid")))
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "429",
-            description = "WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 5회를 다 썼다",
+            description = "WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED: 이번 주 무료 5회와 이용권을 모두 썼다",
             content =
                     @Content(
                             mediaType = "application/json",

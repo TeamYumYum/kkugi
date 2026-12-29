@@ -87,6 +87,7 @@ tasks.named('test') {
         excludeTags 'mysql'
         excludeTags 'rewardCrash'
         excludeTags 'mealConcurrency1m'
+        excludeTags 'paymentExperiment'
     }
     maxHeapSize = '2g'
     testLogging {
@@ -104,6 +105,7 @@ tasks.register('mysqlTest', Test) {
         includeTags 'mysql'
         excludeTags 'rewardCrash'
         excludeTags 'mealConcurrency1m'
+        excludeTags 'paymentExperiment'
     }
     maxHeapSize = '1g'
     shouldRunAfter tasks.named('test')
@@ -137,6 +139,23 @@ tasks.register('rewardCrashTest', Test) {
         events 'failed'
         exceptionFormat 'full'
         showStandardStreams = false
+    }
+}
+
+tasks.register('paymentExperiment', Test) {
+    description = '결제 고장 주입 실험. 대안별로 돈만 나간 주문, 중복 지급, 대사 결과를 센다(ADR-0038, Docker 필요). 결과는 build/reports/payment-experiment에 남는다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'paymentExperiment'
+    }
+    maxHeapSize = '1g'
+    shouldRunAfter tasks.named('test')
+    outputs.upToDateWhen { false }
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
     }
 }
 

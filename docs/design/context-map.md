@@ -31,6 +31,8 @@ flowchart LR
     Coaching["Coaching<br/>코칭 계획, 목표 판정"]
     Growth["Growth<br/>스트릭, 뱃지"]
     Admin["Admin<br/>예측·수정 검수"]
+    Payment["Payment<br/>이용권 결제"]
+    PG["infrastructure/payment<br/>결제사 앞의 번역 계층"]
     AI["infrastructure/ai<br/>FastAPI 앞의 번역 계층"]
     FCM["infrastructure/fcm<br/>알림 발송"]
 
@@ -44,6 +46,8 @@ flowchart LR
     Meal -- "첫 기록 뱃지 지급 요청" --> Growth
     Workout -- "첫 기록 뱃지 지급 요청" --> Growth
     Meal -- "예측·수정 쌍 조회" --> Admin
+    Payment -- "결제 완료" --> Workout
+    PG --> Payment
     AI --> Meal
     AI --> Workout
     AI --> Coaching
@@ -67,6 +71,7 @@ flowchart LR
 | Coaching | 코칭 계획(목표 칼로리, 영양 비율), 주간 운동 목표 횟수(코칭 계획과 따로 주별로 보존), 하루 목표와 주간 운동 목표의 달성 판정, 남은 칼로리, 체중 기록, 주간 리포트, 코칭 알림의 조건 |
 | Growth | 꾸기, 식단 스트릭(일), 운동 스트릭(주), 마일스톤, 뱃지 |
 | Admin | 예측·수정 쌍의 검수 결과 |
+| Payment | 이용권 상품과 가격, 결제 주문, 결제 원장, 결제사와의 대사. 이용권 잔액은 Workout이 맡는다 |
 
 컨텍스트마다 관리자가 한 명 있다. 관리자는 자기 컨텍스트의 기능을 개발한다. 관리자가 누구이고 무엇을 하는지는 [역할 분배](../roles.md)에 있다. 다른 컨텍스트에 영향을 주는 MR의 리뷰 규칙은 [Git 컨벤션 4장](../../convention/git-convention.md#리뷰어와-병합-조건)에 있다.
 
@@ -84,6 +89,8 @@ flowchart LR
 | Workout → Growth | PR 달성 | 이벤트 | 순응자 | REQ-GROWTH-09 | 초안 |
 | Meal·Workout → Growth | 기록을 저장했다는 사실과 그 분류 | 저장 트랜잭션이 끝난 뒤 컨트롤러가 Growth 공개 서비스를 부른다. Growth는 되묻지 않고 그 분류의 첫 기록 뱃지를 준다 | 순응자 | REQ-GROWTH-08, ADR-0008, S15P31E101-589 | 결정 |
 | Member → Workout | 루틴 추천에 쓸 건강 목표, AI 루틴 추천에 쓸 성별·활동량·시작 체중 | 공개 조회 `MemberProfileQueryService.findProfile`로 읽는다(S15P31E101-489·573). Coaching을 거치지 않는다. Coaching이 이미 Workout을 읽어 순환이 생기기 때문이다. Workout은 건강 목표 문자열을 자기 `RecommendationGoal`로 바꾸고, 모르는 값이면 유지로 둔다. 현재 체중은 Coaching이 가지므로 AI 추천 요청에 앱이 보낸다. 보내지 않으면 시작 체중을 쓴다(S15P31E101-573) | 부패 방지 계층 | REQ-WORKOUT-01·32, D52·D54 | 결정 |
+| Payment → Workout | 결제 완료(주문 ID, 회원 ID, 상품 코드, 이용권 수) | 이벤트 `PaymentCompleted`. 발행 기록으로 전달한다. Workout은 주문 ID로 한 번만 이용권을 준다. Payment는 이용권을 어디에 쓰는지 모른다 | 순응자 | ADR-0038, ADR-0035 | 제안 |
+| infrastructure/payment → Payment | 결제 승인, 조회, 거래 목록, 웹훅 서명 확인 | Payment가 `application`에 포트를 둔다. `infrastructure/payment`가 토스페이먼츠 응답을 승인됨, 거절됨, 모름으로 바꾼다 | 부패 방지 계층 | ADR-0038 | 제안 |
 | Coaching → Workout | 다음 루틴의 점진적 과부하 조정 결정 | 미결 | 미결 | REQ-COACH-07, REQ-WORKOUT-26 | 폐기 (2026-11-02, 두 요구사항 폐기) |
 | Meal → Admin | 검수할 예측·수정 쌍(사진 인식, 모델의 예측, 회원의 최종값, 수정 여부)과 사진 | 조회. Admin이 Meal의 공개 조회를 부른다. Admin은 Meal 테이블을 직접 읽지 않는다 | 고객-공급자 | REQ-ADMIN-03·04·05, Q-ADMIN-15, ADR-0008, S15P31E101-201 | 제안 |
 | Member → infrastructure/fcm | 회원의 FCM 토큰, FCM이 거절한 토큰 버리기 | `infrastructure/fcm`이 Member 공개 조회로 회원 ID의 토큰을 읽는다. 거절된 토큰은 Member 공개 서비스로 버린다 | 고객-공급자 | REQ-MEMBER-12, ADR-0013, ADR-0022 | 제안 |

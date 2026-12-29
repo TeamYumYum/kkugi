@@ -16,6 +16,7 @@ import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommender.Recommend
 import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommender.SessionLength;
 import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommender.Style;
 import com.ssafy.kkugi.domain.workout.application.AiRoutineRecommender.Survey;
+import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationJob;
 import com.ssafy.kkugi.domain.workout.model.AiRoutineRecommendationJobStatus;
 import com.ssafy.kkugi.domain.workout.model.Exercise;
 import com.ssafy.kkugi.domain.workout.model.ExerciseRecordType;
@@ -43,6 +44,8 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
@@ -91,6 +94,8 @@ class AiRoutineRecommendationWorkerIT {
     @Autowired AiRoutineRecommendationWorker worker;
     @Autowired ExerciseRepository catalog;
     @Autowired JdbcTemplate jdbc;
+    @Autowired AiRoutinePassService passes;
+    @Autowired PlatformTransactionManager transactionManager;
     @MockitoBean AiRoutineRecommender recommender;
     @MockitoBean MemberProfileQueryService profiles;
 
@@ -135,6 +140,8 @@ class AiRoutineRecommendationWorkerIT {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("delete from ai_routine_pass_entry where member_id in (?, ?)", A, B);
+        jdbc.update("delete from ai_routine_pass where member_id in (?, ?)", A, B);
         jdbc.update("delete from ai_routine_recommendation_job where member_id in (?, ?)", A, B);
         jdbc.update("delete from ai_routine_recommendation where member_id in (?, ?)", A, B);
     }
@@ -167,6 +174,32 @@ class AiRoutineRecommendationWorkerIT {
 
         assertThat(legacy.remainingCount()).isEqualTo(3);
         assertThat(recommendationCount(A)).isEqualTo(2);
+    }
+
+    @Test
+    void 시도를_다해_실패한_작업의_이용권을_한_번_돌려준다() throws Exception {
+        // 서버가 마지막 시도 도중에 죽은 작업이다. 임대가 끝나면 다른 워커가 실패로 끝낸다
+        passes.grant(A, 98_171_001L, 1);
+        CountDownLatch release = new CountDownLatch(1);
+        given(recommender.recommend(any())).willAnswer(invocation -> held(release));
+        Job registered = jobs.register(A, UUID.randomUUID(), SURVEY, null);
+        waitUntil(() -> runningCount(A) == 1);
+        Boolean used =
+                new TransactionTemplate(transactionManager)
+                        .execute(status -> passes.use(A, registered.jobId()));
+        assertThat(used).isTrue();
+        assertThat(passes.balance(A)).isZero();
+
+        jdbc.update(
+                "update ai_routine_recommendation_job set attempts = ?, lease_token = 'dead',"
+                        + " lease_until = NOW(6) - INTERVAL 1 SECOND where id = ?",
+                AiRoutineRecommendationJob.MAX_ATTEMPTS,
+                registered.jobId());
+        waitUntil(() -> activeCount(A) == 0);
+        release.countDown();
+
+        assertThat(passes.balance(A)).isEqualTo(1);
+        assertThat(recommendationCount(A)).isZero();
     }
 
     @Test

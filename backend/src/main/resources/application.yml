@@ -93,6 +93,15 @@ kkugi:
       max-remaining-kcal: 1000
       max-refreshes: 2
       refresh-timeout: 2m
+  payment:
+    # 결제사(ADR-0038). OFF는 결제를 받지 않는다. TOSS는 테스트 키(test_)가 아니면 기동이 실패한다. FAKE는 local 프로필에서만 뜬다
+    mode: ${PAYMENT_MODE:OFF}
+    toss:
+      # 브라우저에 내려주는 공개 키
+      client-key: ${TOSS_PAYMENTS_CLIENT_KEY:}
+      # 시크릿 키와 웹훅 보안 키(Secret). 값을 로그에 남기지 않는다. 보안 키가 없으면 모든 웹훅을 거부한다
+      secret-key: ${TOSS_PAYMENTS_SECRET_KEY:}
+      security-key: ${TOSS_PAYMENTS_SECURITY_KEY:}
   worker:
     ai-routine:
       # AI 루틴 추천 작업 워커(S15P31E101-807). 끄면 이 서버는 등록만 받고 실행은 다른 서버의 워커가 한다

@@ -65,6 +65,7 @@ public class AiRoutineRecommendationWorker
     private final AiRoutineRecommendationJobRunner runner;
     private final AiRoutineRecommendationEngine engine;
     private final AiRoutineRecommendationJobMetrics metrics;
+    private final AiRoutinePassService passes;
     private final AiRoutineRecommendationWorkerProperties properties;
     private final TransactionTemplate writeTx;
     private final TransactionTemplate readTx;
@@ -89,6 +90,7 @@ public class AiRoutineRecommendationWorker
             AiRoutineRecommendationJobRunner runner,
             AiRoutineRecommendationEngine engine,
             AiRoutineRecommendationJobMetrics metrics,
+            AiRoutinePassService passes,
             AiRoutineRecommendationWorkerProperties properties,
             LifecycleProperties lifecycle,
             PlatformTransactionManager transactionManager) {
@@ -106,6 +108,7 @@ public class AiRoutineRecommendationWorker
         this.runner = runner;
         this.engine = engine;
         this.metrics = metrics;
+        this.passes = passes;
         this.properties = properties;
         this.writeTx = new TransactionTemplate(transactionManager);
         this.readTx = new TransactionTemplate(transactionManager);
@@ -168,7 +171,14 @@ public class AiRoutineRecommendationWorker
             return 0;
         }
         ClaimResult result =
-                writeTx.execute(status -> leases.claim(free, properties.lease(), engine.now()));
+                writeTx.execute(
+                        status -> {
+                            ClaimResult claimed =
+                                    leases.claim(free, properties.lease(), engine.now());
+                            // 시도를 다해 실패로 끝낸 작업의 이용권을 같은 트랜잭션에서 돌려준다(ADR-0038)
+                            claimed.exhaustedIds().forEach(passes::restore);
+                            return claimed;
+                        });
         if (result == null) {
             return 0;
         }

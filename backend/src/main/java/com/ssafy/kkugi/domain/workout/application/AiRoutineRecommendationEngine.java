@@ -64,6 +64,7 @@ public class AiRoutineRecommendationEngine {
     private final ExerciseRepository catalog;
     private final MemberProfileQueryService profiles;
     private final AiRoutineRecommender recommender;
+    private final AiRoutinePassService passes;
     private final Clock clock;
 
     @Autowired
@@ -71,12 +72,14 @@ public class AiRoutineRecommendationEngine {
             AiRoutineRecommendationRepository recommendations,
             ExerciseRepository catalog,
             MemberProfileQueryService profiles,
-            AiRoutineRecommender recommender) {
+            AiRoutineRecommender recommender,
+            AiRoutinePassService passes) {
         this(
                 recommendations,
                 catalog,
                 profiles,
                 recommender,
+                passes,
                 Clock.system(WorkoutRecordData.SEOUL));
     }
 
@@ -85,11 +88,13 @@ public class AiRoutineRecommendationEngine {
             ExerciseRepository catalog,
             MemberProfileQueryService profiles,
             AiRoutineRecommender recommender,
+            AiRoutinePassService passes,
             Clock clock) {
         this.recommendations = recommendations;
         this.catalog = catalog;
         this.profiles = profiles;
         this.recommender = recommender;
+        this.passes = passes;
         this.clock = clock.withZone(WorkoutRecordData.SEOUL);
     }
 
@@ -148,10 +153,12 @@ public class AiRoutineRecommendationEngine {
     /**
      * 추천을 저장하고 ID를 돌려준다. 호출하는 쪽의 쓰기 트랜잭션 안에서 부른다.
      *
-     * @throws BusinessException 운동이 모두 꺼졌으면 {@code UNAVAILABLE}, 이번 주 5회를 다 썼으면 {@code
+     * @param passHeld 이 작업이 이용권을 썼으면 참. 무료 5회를 넘겨 저장할 수 있다(ADR-0038)
+     * @throws BusinessException 운동이 모두 꺼졌으면 {@code UNAVAILABLE}, 이용권 없이 이번 주 5회를 다 썼으면 {@code
      *     LIMIT_EXCEEDED}
      */
-    long store(Long memberId, List<StoredRoutine> routines, boolean medicalNotice) {
+    Stored store(
+            Long memberId, List<StoredRoutine> routines, boolean medicalNotice, boolean passHeld) {
         // AI 호출 사이에 꺼진 운동은 그 자리만 뺀다. 남는 자리가 없으면 실패로 보고 세지 않는다
         if (preview(routines, active(routines)).isEmpty()) {
             log.warn("AI 루틴 추천의 운동이 모두 꺼져 버렸다. memberId={}", memberId);
@@ -161,17 +168,25 @@ public class AiRoutineRecommendationEngine {
         LocalDateTime now = now();
         LocalDate week = weekOf(now.toLocalDate());
         long used = recommendations.countByMemberIdAndWeekStartDate(memberId, week);
-        if (used >= AiRoutineRecommendation.WEEKLY_LIMIT) {
+        boolean free = used < AiRoutineRecommendation.WEEKLY_LIMIT;
+        if (!free && !passHeld) {
             throw new BusinessException(ErrorCode.WORKOUT_AI_RECOMMENDATION_LIMIT_EXCEEDED);
         }
-        return recommendations
-                .saveAndFlush(
-                        AiRoutineRecommendation.create(
-                                memberId, week, (int) used + 1, routines, medicalNotice, now))
-                .getId();
+        Long id =
+                recommendations
+                        .saveAndFlush(
+                                AiRoutineRecommendation.create(
+                                        memberId,
+                                        week,
+                                        (int) used + 1,
+                                        routines,
+                                        medicalNotice,
+                                        now))
+                        .getId();
+        return new Stored(id, free);
     }
 
-    /** 저장한 추천을 응답 모양으로 만든다. 남은 횟수는 이번 주 기준이다. 읽기 트랜잭션 안에서 부른다. */
+    /** 저장한 추천을 응답 모양으로 만든다. 남은 횟수는 이번 주 무료 횟수와 이용권을 더한 값이다. 읽기 트랜잭션 안에서 부른다. */
     Result result(AiRoutineRecommendation recommendation, String comment) {
         long used =
                 recommendations.countByMemberIdAndWeekStartDate(
@@ -180,7 +195,7 @@ public class AiRoutineRecommendationEngine {
                 recommendation.getId(),
                 recommendation.isMedicalNotice(),
                 comment,
-                remaining(used),
+                remaining(used) + passes.balance(recommendation.getMemberId()),
                 preview(recommendation.getRoutines(), active(recommendation.getRoutines())));
     }
 
@@ -396,6 +411,13 @@ public class AiRoutineRecommendationEngine {
     static BusinessException unavailable() {
         return new BusinessException(ErrorCode.WORKOUT_AI_RECOMMENDATION_UNAVAILABLE);
     }
+
+    /**
+     * 저장한 추천.
+     *
+     * @param free 무료 횟수로 저장했으면 참. 이용권을 쓴 작업이 주가 바뀌어 무료로 저장되면 이용권을 돌려준다
+     */
+    record Stored(long recommendationId, boolean free) {}
 
     /** 확인을 마친 AI 결과. 설명은 길이와 관계없이 그대로 둔다. */
     record Computed(List<StoredRoutine> routines, boolean medicalNotice, String comment) {}

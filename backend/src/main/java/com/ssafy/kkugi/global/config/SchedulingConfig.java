@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /**
  * 정해진 시각에 도는 작업을 켜고, 그 작업이 서버 여러 대에서 한 번만 돌게 잠근다. 첫 사용처는 Coaching의 자정 하루 목표 판정이다(S15P31E101-167).
@@ -33,6 +34,19 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         defaultLockAtMostFor = "PT10M",
         defaultLockAtLeastFor = "${kkugi.scheduler-lock.lock-at-least-for:PT30S}")
 public class SchedulingConfig {
+    public static final String PAYMENT_SCHEDULER = "paymentTaskScheduler";
+
+    /**
+     * 결제 복구와 대사만 도는 스레드다(ADR-0038). 결제사가 느리면 한 회차가 수십 초 걸리는데, 기본 스케줄러는 스레드가 하나라 이벤트 릴레이와 자정 판정까지
+     * 멈춘다. 기본 후보에서 빼서 다른 {@code @Scheduled}는 그대로 Boot의 기본 스케줄러를 쓴다.
+     */
+    @Bean(name = PAYMENT_SCHEDULER, defaultCandidate = false)
+    ThreadPoolTaskScheduler paymentTaskScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(2);
+        scheduler.setThreadNamePrefix("payment-scheduling-");
+        return scheduler;
+    }
 
     @Bean
     LockProvider lockProvider(DataSource dataSource) {

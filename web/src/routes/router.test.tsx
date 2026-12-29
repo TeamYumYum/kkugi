@@ -101,6 +101,28 @@ describe('router', () => {
     expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
   });
 
+  it('/passes는 로그인 전이면 결제 값이 담긴 경로를 기억하고 로그인 화면으로 보낸다', () => {
+    vi.mocked(useCurrentRole).mockReturnValue(null);
+
+    const router = renderAt('/passes/result?paymentKey=k&orderId=o&amount=3900');
+
+    expect(router.state.location.pathname).toBe('/login');
+    expect(new URLSearchParams(router.state.location.search).get('next')).toBe(
+      '/passes/result?paymentKey=k&orderId=o&amount=3900',
+    );
+  });
+
+  it('/passes는 회원만 연다', () => {
+    renderAt('/passes');
+    expect(screen.getByText('이 화면은 회원만 볼 수 있습니다.')).toBeTruthy();
+
+    cleanup();
+    vi.mocked(useCurrentRole).mockReturnValue('USER');
+    vi.mocked(request).mockReturnValue(new Promise(() => {}));
+    renderAt('/passes');
+    expect(screen.getByRole('heading', { level: 1, name: 'AI 루틴 추천 이용권' })).toBeTruthy();
+  });
+
   it('없는 경로는 메뉴 없이 404 화면과 홈 링크를 보여 준다', () => {
     renderAt('/no-such-page');
 
