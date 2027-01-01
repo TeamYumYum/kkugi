@@ -38,7 +38,10 @@ function serve(
     if (url === '/payments/orders') {
       return order();
     }
-    return { data: { remainingCount: 7, passCount: 5 } };
+    if (url === '/routine-recommendations/ai') {
+      return { data: { remainingCount: 7, passCount: 5 } };
+    }
+    throw new Error(`모르는 주소다: ${url}`);
   });
 }
 
