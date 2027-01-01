@@ -1,6 +1,7 @@
 package com.ssafy.kkugi.domain.meal.model;
 
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -14,10 +15,15 @@ import org.springframework.data.repository.query.Param;
 /** 식사 기록 저장소. 쓰는 메서드만 연다. */
 public interface MealRepository extends Repository<Meal, Long> {
 
-    /** 본인의 지우지 않은 모든 식사를 항목과 함께 읽는다. 누적 영양 합계에 쓴다. */
-    @EntityGraph(attributePaths = "items")
-    @Query("select m from Meal m where m.memberId = :memberId and m.deletedAt is null")
-    List<Meal> findActiveByMemberId(@Param("memberId") long memberId);
+    /**
+     * 본인의 지우지 않은 모든 식사의 단백질 합계(g). 누적 단백질 뱃지가 식사 기록마다 부르므로 식사를 엔티티로 읽지 않고 DB에서 더한다. 항목마다 소수 첫째 자리로
+     * 반올림한 뒤 더해 {@link Meal#totalNutrition}의 합과 같다(Q-MEAL-19). 식사가 없으면 비어 있다.
+     */
+    @Query(
+            "select sum(round(i.nutritionPer100g.proteinG * i.amount.grams / 100, 1))"
+                    + " from Meal m join m.items i"
+                    + " where m.memberId = :memberId and m.deletedAt is null")
+    Optional<BigDecimal> sumActiveProteinG(@Param("memberId") long memberId);
 
     Meal save(Meal meal);
 
