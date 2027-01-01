@@ -7,6 +7,7 @@ const BASE = __ENV.BASE || 'http://127.0.0.1:18080';
 const TOKENS = JSON.parse(open('./tokens.json'));
 export const options = {
   scenarios: { meal: { executor: 'constant-arrival-rate', rate: 50, timeUnit: '1s', duration: __ENV.DUR || '25s', preAllocatedVUs: 100, maxVUs: 800 } },
+  thresholds: { http_req_failed: ['rate==0'] },
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max', 'count'],
 };
 

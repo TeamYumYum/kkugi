@@ -1,5 +1,5 @@
 """로컬 측정용 데이터. 개발용 로그인을 켠 백엔드(18080)와 컨테이너 perf-mysql이 떠 있어야 한다. 대상 DB의 식사를 모두 지운다."""
-import json,urllib.request,subprocess,sys
+import json,os,urllib.request,subprocess
 B="http://127.0.0.1:18080/api/v1"; N=200; DAYS=365
 def call(m,p,b=None,t=None):
     h={"Content-Type":"application/json"}
@@ -12,7 +12,7 @@ for i in range(N):
     try: call("POST","/members/me/onboarding",dict(nickname=f"ps{i}",healthGoal="LOSE",gender="MALE",birthDate="1997-01-01",heightCm=173,weightKg=76,activityLevel="LIGHT"),d["accessToken"])
     except urllib.error.HTTPError as e: pass
     users.append(d["accessToken"])
-json.dump(users,open("tokens.json","w"))
+json.dump(users,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"tokens.json"),"w"))
 sql=f"""
 SET SESSION cte_max_recursion_depth=100000;
 CREATE TABLE IF NOT EXISTS tmp_n(n INT PRIMARY KEY); INSERT IGNORE INTO tmp_n WITH RECURSIVE s AS (SELECT 1 n UNION ALL SELECT n+1 FROM s WHERE n<2000) SELECT n FROM s;
