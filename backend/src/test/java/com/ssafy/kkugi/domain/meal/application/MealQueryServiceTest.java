@@ -119,6 +119,28 @@ class MealQueryServiceTest {
                                 BigDecimal.ZERO));
     }
 
+    @Test
+    void 누적_단백질은_지우지_않은_본인_식사의_항목별_반올림_값을_더한다() {
+        assertThat(service.totalProteinG(MEMBER_ID)).isEqualByComparingTo("0");
+        // 0.05g은 항목마다 0.1g으로 올린다. 정확한 합을 나중에 반올림하면 0.2가 아니라 0.1이다
+        save(at(8, 0), food("100", "0.05"), food("100", "0.05"));
+        save(at(12, 30), food("100", "5.30"), MealItem.unlisted("할머니 손만두"));
+        Meal deleted = save(at(18, 0), food("100", "40"));
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                        status -> {
+                            Meal meal =
+                                    mealRepository
+                                            .findActiveByIdAndMemberId(deleted.getId(), MEMBER_ID)
+                                            .orElseThrow();
+                            meal.delete(at(19, 0));
+                            mealRepository.saveAndFlush(meal);
+                        });
+
+        assertThat(service.totalProteinG(MEMBER_ID)).isEqualByComparingTo("5.5");
+        assertThat(service.totalProteinG(MEMBER_ID + 1)).isEqualByComparingTo("0");
+    }
+
     // T12
     @Test
     void 트랜잭션_밖에서도_항목을_읽을_수_있다() {

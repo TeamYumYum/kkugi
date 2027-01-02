@@ -39,9 +39,7 @@ public class MealQueryService {
     /** Growth용 공개 조회다. 본인의 지우지 않은 식사에서 항목별 반올림을 마친 단백질을 g으로 합산한다. */
     @Transactional(readOnly = true)
     public BigDecimal totalProteinG(long memberId) {
-        return mealRepository.findActiveByMemberId(memberId).stream()
-                .map(meal -> meal.totalNutrition().proteinG())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return mealRepository.sumActiveProteinG(memberId).orElse(BigDecimal.ZERO);
     }
 
     /**
