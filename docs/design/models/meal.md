@@ -216,6 +216,7 @@ mL 기준 1인분은 승인된 1mL=1g 기준으로 환산한다. 주류와 근�
 
 - `MealQueryService.dailyIntakeNutrition(memberId, date)`: 그날 칼로리(정수)와 탄수화물·단백질·지방(소수 첫째 자리) 합계를 준다. 합계 규칙은 dailyIntakeKcal과 같다.
 - `MealQueryService.hasMealEatenAtOrAfter(memberId, from)`: 한국 시각 from 이상부터 그 날짜 다음 날 0시 미만의 식사 여부를 준다. 지운 식사는 제외한다.
+- `MealQueryService.dailyIntakes(memberIds, date)`: 여러 회원의 그날 칼로리 합계와 마지막 식사 시각을 쿼리 한 번으로 준다. 합계 규칙은 하루 목록과 같다. 지운 식사는 제외하고, 식사가 없는 회원은 결과에서 빠진다. 마지막 끼니 추천 배치가 쓴다.
 - `MealQueryService.hasLastMealCardMeal(memberId, date)`: 한국 날짜 date에 먹은 카드 기록 여부를 준다. 지운 식사는 제외한다. (2026-11-17, S15P31E101-759)
 - `FoodNutritionQueryService.findActiveFoods(ids)`: 제공 중인 음식의 ID, 이름, 100g당 영양과 1회 제공량을 준다.
 - `FoodNutritionQueryService.recommendationCandidates(focus, limit, minKcal)`: 제공 중이고 100g당 `minKcal` 이상인 음식을 최대 50개 준다. 집중할 영양소의 그램 합 ÷ 칼로리 내림차순으로 정렬한다. 집중할 영양소는 하나 이상이어야 한다. 100g당 최소 칼로리는 호출하는 쪽이 넘긴다(최소 50).

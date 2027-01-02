@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.meal.model;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -56,6 +57,23 @@ public interface MealRepository extends Repository<Meal, Long> {
                     + " order by m.eatenAt, m.id")
     List<Meal> findActiveByMemberIdAndEatenAtRange(
             @Param("memberId") long memberId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    /**
+     * 회원 묶음의 기간 섭취를 회원마다 한 행으로 집계한다. 지우지 않은 식사가 없는 회원은 빠진다. 칼로리는 {@link Meal#totalNutrition()}과 같이
+     * 항목마다 정수로 반올림한 뒤 더한다.
+     */
+    @Query(
+            "select new com.ssafy.kkugi.domain.meal.model.MemberIntake(m.memberId,"
+                    + " coalesce(sum(round(i.nutritionPer100g.kcal * i.amount.grams / 100, 0)), 0),"
+                    + " max(m.eatenAt))"
+                    + " from Meal m left join m.items i"
+                    + " where m.memberId in :memberIds and m.eatenAt >= :from and m.eatenAt < :to"
+                    + " and m.deletedAt is null"
+                    + " group by m.memberId")
+    List<MemberIntake> sumActiveByMemberIdsAndEatenAtRange(
+            @Param("memberIds") Collection<Long> memberIds,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
 

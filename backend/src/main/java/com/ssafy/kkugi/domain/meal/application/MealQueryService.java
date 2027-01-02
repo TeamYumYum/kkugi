@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -86,6 +87,25 @@ public class MealQueryService {
                 .findActiveByMemberIdAndEatenAtRange(
                         memberId, from, from.toLocalDate().plusDays(1).atStartOfDay())
                 .isEmpty();
+    }
+
+    /**
+     * Coaching 추천 배치용 공개 조회. 여러 회원의 하루 섭취를 쿼리 한 번으로 읽는다. 그날 지우지 않은 식사가 없는 회원은 결과에서 빠진다. 칼로리는 {@link
+     * #dailyNutritionTotals}와 같다.
+     */
+    @Transactional(readOnly = true)
+    public List<MemberDailyIntakeView> dailyIntakes(Collection<Long> memberIds, LocalDate date) {
+        return mealRepository
+                .sumActiveByMemberIdsAndEatenAtRange(
+                        memberIds, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+                .stream()
+                .map(
+                        intake ->
+                                new MemberDailyIntakeView(
+                                        intake.memberId(),
+                                        intake.kcal().intValueExact(),
+                                        intake.lastEatenAt()))
+                .toList();
     }
 
     /** 먹은 날짜가 한국 날짜 date인 지우지 않은 카드 기록 여부다. */

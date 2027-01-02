@@ -87,6 +87,11 @@ public class LastMealBasis {
 
     /** 섭취가 목표의 90% 이상인지 판단한다(REQ-COACH-08, S15P31E101-474). */
     public boolean isGoalMet() {
+        return isGoalMet(targetKcal, intakeKcal);
+    }
+
+    /** 근거를 만들기 전에 목표와 섭취 열량만으로 같은 판단을 한다. */
+    public static boolean isGoalMet(BigDecimal targetKcal, int intakeKcal) {
         return BigDecimal.valueOf(intakeKcal).compareTo(targetKcal.multiply(LOWER)) >= 0;
     }
 
