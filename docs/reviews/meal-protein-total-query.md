@@ -8,9 +8,9 @@
 
 | # | 변경 단위 | 파일 | 참조한 계약 절 |
 | --- | --- | --- | --- |
-| U1 | 누적 단백질 집계 쿼리 | `MealRepository.java`, `MealQueryService.java`, `BadgeAwarder.java`(주석) | `docs/requirements/meal.md` Q-MEAL-19, `docs/design/models/meal.md` 1장 반올림 규칙, `docs/requirements/growth.md` REQ-GROWTH-08, `docs/design/models/growth.md` 359행 | 채택 | `measure.sh`가 쿼리 횟수, 평균 시간, 행 수도 출력한다. 잰 데이터의 항목 양은 30~99g으로 커밋한 `seed.py`와 같다 |
-| U2 | 테스트 | `MealQueryServiceTest.java`, `MealProteinTotalMysqlIT.java` | 플랜 3장 | 채택 | 문서의 대표 값을 1MB 미만으로 바꾸고 지표의 한계를 적었다 |
-| U3 | 실험 기록 | `docs/operations/experiments/meal-protein-total/`, `docs/operations/README.md` | 루트 `AGENTS.md` 5장 | 채택 | 토큰을 스크립트 폴더에 쓰고 커밋에서 뺀다. 요청이 하나라도 실패하면 측정이 멈춘다. 컨테이너 준비 방법을 적고 다시 실행해 확인했다 |
+| U1 | 누적 단백질 집계 쿼리 | `MealRepository.java`, `MealQueryService.java`, `BadgeAwarder.java`(주석) | `docs/requirements/meal.md` Q-MEAL-19, `docs/design/models/meal.md` 1장 반올림 규칙, `docs/requirements/growth.md` REQ-GROWTH-08, `docs/design/models/growth.md` 359행 |
+| U2 | 테스트 | `MealQueryServiceTest.java`, `MealProteinTotalMysqlIT.java` | 플랜 3장 |
+| U3 | 실험 기록 | `docs/operations/experiments/meal-protein-total/`, `docs/operations/README.md` | 루트 `AGENTS.md` 5장 |
 
 ## 2. 테스트 실효성
 
