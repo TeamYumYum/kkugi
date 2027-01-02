@@ -68,7 +68,9 @@ class LastMealBatchTest {
                                 new BigDecimal("70"),
                                 HealthGoal.MAINTAIN,
                                 ActivityLevel.values()[0]));
-        when(plans.findByEndedOnIsNull()).thenReturn(List.of(plan));
+        when(plans.findMemberIdsWithoutLastMeal(DATE)).thenReturn(List.of(1L));
+        when(plans.findByMemberIdInAndEndedOnIsNullOrderByMemberId(anyCollection()))
+                .thenReturn(List.of(plan));
         when(plans.findByMemberIdAndEndedOnIsNull(1L)).thenReturn(Optional.of(plan));
         DailyGoal goal = goals.saveAndFlush(DailyGoal.of(plan, DATE, DATE));
         when(dailyGoals.find(1L, DATE)).thenReturn(Optional.of(goal));
@@ -107,6 +109,12 @@ class LastMealBatchTest {
     private void intake(int kcal, BigDecimal carb, BigDecimal protein, BigDecimal fat) {
         when(meals.dailyNutritionTotals(1L, DATE, DATE))
                 .thenReturn(List.of(new DailyNutritionView(DATE, 1, kcal, carb, protein, fat)));
+        dayIntake(new MemberDailyIntakeView(1L, kcal, DATE.atTime(8, 0)));
+    }
+
+    /** 배치가 대상을 고를 때 읽는 묶음 조회. 비우면 오늘 식사가 없는 회원이다. */
+    private void dayIntake(MemberDailyIntakeView... intakes) {
+        when(meals.dailyIntakes(anyCollection(), eq(DATE))).thenReturn(List.of(intakes));
     }
 
     private void success(int grams) {
@@ -132,6 +140,7 @@ class LastMealBatchTest {
 
     private void eveningMeal() {
         when(meals.hasMealEatenAtOrAfter(1L, DATE.atTime(17, 0))).thenReturn(true);
+        dayIntake(new MemberDailyIntakeView(1L, 1600, DATE.atTime(17, 0)));
     }
 
     @Test
@@ -146,6 +155,7 @@ class LastMealBatchTest {
                                         BigDecimal.ZERO,
                                         BigDecimal.ZERO,
                                         BigDecimal.ZERO)));
+        dayIntake();
         batch.run();
         assertThat(recommendations.count()).isZero();
         verifyNoInteractions(suggester, notifier, foods);
@@ -163,6 +173,7 @@ class LastMealBatchTest {
                                         BigDecimal.ZERO,
                                         BigDecimal.ZERO,
                                         BigDecimal.ZERO)));
+        dayIntake();
         batch.run();
         assertThat(recommendations.count()).isZero();
         verifyNoInteractions(suggester);
@@ -203,7 +214,16 @@ class LastMealBatchTest {
 
     @Test
     void eveningMealAlreadyEaten_skipsWithoutCallingAi() {
-        when(meals.hasMealEatenAtOrAfter(eq(1L), eq(DATE.atTime(17, 0)))).thenReturn(true);
+        eveningMeal();
+        batch.run();
+        assertThat(recommendations.count()).isZero();
+        verifyNoInteractions(suggester);
+    }
+
+    /** 대상을 고른 뒤 처리하기 전에 저녁을 기록하면 묶음 조회 결과가 아니라 지금 기록을 따른다. */
+    @Test
+    void eveningMealRecordedAfterSelection_isRechecked() {
+        when(meals.hasMealEatenAtOrAfter(1L, DATE.atTime(17, 0))).thenReturn(true);
         batch.run();
         assertThat(recommendations.count()).isZero();
         verifyNoInteractions(suggester);
@@ -323,7 +343,7 @@ class LastMealBatchTest {
 
     @Test
     void noPlan_skipped() {
-        when(plans.findByEndedOnIsNull()).thenReturn(List.of());
+        when(plans.findMemberIdsWithoutLastMeal(DATE)).thenReturn(List.of());
         batch.run();
         assertThat(recommendations.count()).isZero();
         verifyNoInteractions(suggester, notifier);
@@ -372,7 +392,7 @@ class LastMealBatchTest {
     void retryWithoutOpenPlanIsAbandoned() {
         failure();
         batch.run();
-        when(plans.findByEndedOnIsNull()).thenReturn(List.of());
+        when(plans.findMemberIdsWithoutLastMeal(DATE)).thenReturn(List.of());
         when(plans.findByMemberIdAndEndedOnIsNull(1L)).thenReturn(Optional.empty());
         at("17:10");
         batch.run();

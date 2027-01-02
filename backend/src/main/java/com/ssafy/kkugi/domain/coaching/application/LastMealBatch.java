@@ -5,6 +5,7 @@ import com.ssafy.kkugi.domain.meal.application.MealQueryService;
 import com.ssafy.kkugi.global.properties.LastMealProperties;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,11 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class LastMealBatch {
+    /** 대상 회원을 한 번에 조회하는 수. */
+    static final int CHUNK_SIZE = 500;
+
     private final CoachingPlanRepository plans;
+    private final LastMealTargetFinder targets;
     private final DailyGoalService dailyGoals;
     private final LastMealRecommendationRepository recommendations;
     private final MealQueryService meals;
@@ -38,12 +43,30 @@ public class LastMealBatch {
             }
         }
         if (now.toLocalTime().isBefore(properties.startTime())) return;
-        for (CoachingPlan plan : plans.findByEndedOnIsNull()) {
-            if (plan.isOpenOn(date)) isolated(plan.getMemberId(), () -> first(plan, date));
-        }
+        createFirst(date);
         for (LastMealRecommendation r : dueRetries) {
             if (r.getRecommendationDate().equals(date)) {
                 isolated(r.getMemberId(), () -> retry(r.getMemberId(), date));
+            }
+        }
+    }
+
+    /** 만들 수 있는 회원만 묶음 조회로 골라 첫 추천을 만든다. 한 묶음의 조회가 실패하면 그 묶음만 다음 분으로 미룬다. */
+    private void createFirst(LocalDate date) {
+        List<Long> memberIds = targets.membersWithoutRecommendation(date);
+        for (int from = 0; from < memberIds.size(); from += CHUNK_SIZE) {
+            List<Long> chunk =
+                    memberIds.subList(from, Math.min(from + CHUNK_SIZE, memberIds.size()));
+            List<CoachingPlan> candidates;
+            try {
+                candidates = targets.candidates(chunk, date);
+            } catch (RuntimeException e) {
+                log.error(
+                        "마지막 끼니 대상 조회에 실패했다. memberId={}~{}", chunk.getFirst(), chunk.getLast(), e);
+                continue;
+            }
+            for (CoachingPlan plan : candidates) {
+                if (plan.isOpenOn(date)) isolated(plan.getMemberId(), () -> first(plan, date));
             }
         }
     }
@@ -118,7 +141,7 @@ public class LastMealBatch {
                         new MacroRatio(
                                 plan.getCarbRatio(), plan.getProteinRatio(), plan.getFatRatio()),
                         intake);
-        if (!basis.isGoalMet() && calculator.overLimit(basis))
+        if (calculator.skipsForOverLimit(basis.getTargetKcal(), basis.getIntakeKcal()))
             return new Prepared(Skip.OVER_LIMIT, null);
         return new Prepared(null, basis);
     }

@@ -36,8 +36,18 @@ public class LastMealCalculator {
 
     /** 남은 열량의 상한 초과를 확인한다(S15P31E101-513 D3). */
     public boolean overLimit(LastMealBasis basis) {
-        return basis.getTargetKcal()
-                        .subtract(BigDecimal.valueOf(basis.getIntakeKcal()))
+        return overLimit(basis.getTargetKcal(), basis.getIntakeKcal());
+    }
+
+    /** 목표를 채우지 못했는데 남은 열량이 상한을 넘어 추천하지 않는 경우다. 첫 생성과 대상 선정이 같은 기준을 쓴다. */
+    boolean skipsForOverLimit(BigDecimal targetKcal, int intakeKcal) {
+        return !LastMealBasis.isGoalMet(targetKcal, intakeKcal)
+                && overLimit(targetKcal, intakeKcal);
+    }
+
+    private boolean overLimit(BigDecimal targetKcal, int intakeKcal) {
+        return targetKcal
+                        .subtract(BigDecimal.valueOf(intakeKcal))
                         .compareTo(BigDecimal.valueOf(properties.maxRemainingKcal()))
                 > 0;
     }

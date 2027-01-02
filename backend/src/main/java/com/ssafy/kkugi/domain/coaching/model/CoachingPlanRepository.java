@@ -2,6 +2,7 @@ package com.ssafy.kkugi.domain.coaching.model;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,6 +36,17 @@ public interface CoachingPlanRepository extends JpaRepository<CoachingPlan, Long
                     + " (select 1 from PlanAdjustment a where a.memberId = p.memberId and a.weekStartDate = :week)"
                     + " order by p.memberId")
     List<Long> findMemberIdsToAdjust(@Param("week") LocalDate week);
+
+    /** 그날 열려 있는 계획이 있고 그날 마지막 끼니 추천이 없는 회원. 추천 배치가 회원마다 추천을 확인하지 않고 쿼리 한 번으로 고른다. */
+    @Query(
+            "select p.memberId from CoachingPlan p where p.endedOn is null and p.startedOn <= :date"
+                    + " and not exists (select 1 from LastMealRecommendation r"
+                    + " where r.memberId = p.memberId and r.recommendationDate = :date)"
+                    + " order by p.memberId")
+    List<Long> findMemberIdsWithoutLastMeal(@Param("date") LocalDate date);
+
+    /** 회원 묶음의 열린 계획을 회원 ID 순서로. */
+    List<CoachingPlan> findByMemberIdInAndEndedOnIsNullOrderByMemberId(Collection<Long> memberIds);
 
     /** 회원의 계획 버전 전부를 시작일 순서로(S15P31E101-460). 첫 버전 시작일이 온보딩일이다. */
     List<CoachingPlan> findByMemberIdOrderByStartedOnAscIdAsc(Long memberId);
