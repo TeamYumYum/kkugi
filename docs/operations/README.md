@@ -10,6 +10,7 @@
 | [Runbook](./runbooks/README.md) | 배포, 롤백, 데모 절차 | 인프라 담당 | 초안 |
 | [알림 복구 실험](./experiments/S15P31E101-802/README.md) | DB에 밀린 뱃지 알림의 복구 기한과 식사 저장 지연을 함께 측정한다 | 백엔드 공통 담당 | 결과 기록 |
 | [사진 인식 실행권 실험](./experiments/meal-photo-redis-claim/README.md) | 같은 사진의 동시 요청이 AI를 부르는 횟수를 전후로 재고, DB 선점과 Redis 선점, 장애 상황을 비교한다 | 백엔드 공통 담당 | 결과 기록 |
+| [추천 배치 N+1 제거 실험](./experiments/last-meal-batch/README.md) | 마지막 끼니 추천 배치의 대상 선정을 묶음 조회로 바꾸기 전후의 회차 시간과 쿼리 수를 비교한다 | 백엔드 공통 담당 | 결과 기록 |
 | [온보딩 폭주 실험](./experiments/onboarding-burst-kafka/README.md) | 온보딩이 몰릴 때의 연결 풀 고갈을 재현하고, DB만 쓰는 안과 Kafka를 정상·장애 상황에서 비교한다 | 백엔드 공통 담당 | 결과 기록 |
 | 운영 안내서 | 서비스 구성, 운영 도구, 모니터링, 권한, 담당자 | 인프라 담당 | 배포 환경이 정해지면 작성. 그 전에는 [infra/README.md](../../infra/README.md)가 로컬 통합 실행을 안내한다 |
 

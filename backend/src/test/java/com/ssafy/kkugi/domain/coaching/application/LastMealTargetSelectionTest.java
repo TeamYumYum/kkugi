@@ -117,24 +117,17 @@ class LastMealTargetSelectionTest {
         eat(overLimit, "08:00", 999);
         long alreadyDone = member();
         eat(alreadyDone, "08:00", 1600);
-        recommendations.save(
-                LastMealRecommendation.goalMet(
-                        alreadyDone,
-                        DAY,
-                        new LastMealBasis(
-                                BigDecimal.valueOf(TARGET),
-                                ratio(),
-                                1900,
-                                BigDecimal.ONE,
-                                BigDecimal.ONE,
-                                BigDecimal.ONE)));
+        recommend(alreadyDone, DAY);
+        long doneYesterday = member();
+        eat(doneYesterday, "08:00", 1600);
+        recommend(doneYesterday, DAY.minusDays(1));
         long notStarted = plan(DAY.plusDays(1)).getMemberId();
         eat(notStarted, "08:00", 1600);
 
         batch.run();
 
         assertThat(recommended())
-                .containsExactlyInAnyOrder(target, goalMet, atLimit, alreadyDone)
+                .containsExactlyInAnyOrder(target, goalMet, atLimit, alreadyDone, doneYesterday)
                 .doesNotContain(noMeal, evening, overLimit, notStarted);
     }
 
@@ -220,7 +213,7 @@ class LastMealTargetSelectionTest {
         addSkipped(49);
         long many = statementsOfRun();
 
-        assertThat(recommended()).isEmpty();
+        assertThat(recommended()).hasSize(50);
         assertThat(many).isEqualTo(few);
     }
 
@@ -248,12 +241,15 @@ class LastMealTargetSelectionTest {
         assertThat(recommended()).containsExactlyInAnyOrderElementsOf(members);
     }
 
-    /** 식사 없음, 저녁 먹음, 상한 초과를 하나씩 {@code sets}번 더한다. */
+    /** 식사 없음, 저녁 먹음, 상한 초과, 오늘 추천 있음을 하나씩 {@code sets}번 더한다. */
     private void addSkipped(int sets) {
         for (int n = 0; n < sets; n++) {
             member();
-            eat(member(), "18:00", 1600);
+            eat(member(), "17:00", 1600);
             eat(member(), "08:00", 500);
+            long done = member();
+            eat(done, "08:00", 1600);
+            recommend(done, DAY);
         }
     }
 
@@ -284,8 +280,26 @@ class LastMealTargetSelectionTest {
         }
     }
 
+    private void recommend(long memberId, LocalDate date) {
+        recommendations.save(
+                LastMealRecommendation.goalMet(
+                        memberId,
+                        date,
+                        new LastMealBasis(
+                                BigDecimal.valueOf(TARGET),
+                                ratio(),
+                                1900,
+                                BigDecimal.ONE,
+                                BigDecimal.ONE,
+                                BigDecimal.ONE)));
+    }
+
+    /** 오늘 추천이 있는 회원. */
     private List<Long> recommended() {
-        return recommendations.findAll().stream().map(LastMealRecommendation::getMemberId).toList();
+        return recommendations.findAll().stream()
+                .filter(recommendation -> recommendation.getRecommendationDate().equals(DAY))
+                .map(LastMealRecommendation::getMemberId)
+                .toList();
     }
 
     /** 오늘 목표가 2,000kcal인 회원. */
